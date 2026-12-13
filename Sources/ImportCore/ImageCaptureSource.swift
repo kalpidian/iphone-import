@@ -36,7 +36,7 @@ public final class ImageCaptureSource: NSObject, DeviceSource, ICDeviceBrowserDe
         }
     }
 
-    public func download(_ file: RawFile, to url: URL) async throws {
+    public func download(_ file: RawFile, to url: URL, progress: @escaping @Sendable (Int64) -> Void) async throws {
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
             DispatchQueue.main.async {
                 guard let item = self.byName[file.name] else {
@@ -47,10 +47,14 @@ public final class ImageCaptureSource: NSObject, DeviceSource, ICDeviceBrowserDe
                     .saveAsFilename: url.lastPathComponent,
                     .overwrite: true,
                 ]
-                let progress = item.requestDownload(options: options) { @Sendable _, error in
+                let watch = ObservationBox()
+                let p = item.requestDownload(options: options) { @Sendable _, error in
+                    watch.stop()
                     if let error { c.resume(throwing: error) } else { c.resume() }
                 }
-                if progress == nil { c.resume(throwing: SourceError("the iPhone refused to send \(file.name)")) }
+                guard let p else { c.resume(throwing: SourceError("the iPhone refused to send \(file.name)")); return }
+                let size = file.size
+                watch.keep(p.observe(\.fractionCompleted) { pr, _ in progress(Int64(pr.fractionCompleted * Double(size))) })
             }
         }
     }
@@ -162,6 +166,14 @@ public final class ImageCaptureSource: NSObject, DeviceSource, ICDeviceBrowserDe
     public func cameraDevice(_ c: ICCameraDevice, didRenameItems items: [ICCameraItem]) {}
     public func cameraDeviceDidChangeCapability(_ c: ICCameraDevice) {}
     public func cameraDevice(_ c: ICCameraDevice, didReceivePTPEvent e: Data) {}
+}
+
+/// Holds a KVO observation until the download finishes.
+final class ObservationBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var o: NSKeyValueObservation?
+    func keep(_ obs: NSKeyValueObservation) { lock.withLock { o = obs } }
+    func stop() { lock.withLock { o?.invalidate(); o = nil } }
 }
 
 /// Collects per-file delete failures from callbacks that may run on any thread.

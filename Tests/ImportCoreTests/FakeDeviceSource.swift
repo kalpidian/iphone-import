@@ -19,9 +19,10 @@ final class FakeDeviceSource: DeviceSource, @unchecked Sendable {
     func openSession() async {}
     func list() async -> [RawFile] { files }
 
-    func download(_ file: RawFile, to url: URL) async throws {
+    func download(_ file: RawFile, to url: URL, progress: @escaping @Sendable (Int64) -> Void) async throws {
         downloads.append(file.name)
         onDownload?(file)
+        progress(file.size / 2)
         if failOnce.remove(file.name) != nil {
             try Data(count: Int(file.size / 2)).write(to: url)
             throw FakeError(errorDescription: "cable disconnected")

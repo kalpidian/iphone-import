@@ -1,5 +1,17 @@
 import Foundation
 
+public struct ImportProgress: Sendable, Equatable {
+    public var filesDone: Int
+    public var filesTotal: Int
+    public var bytesDone: Int64
+    public var bytesTotal: Int64
+    public var currentFile: String?
+    public init(filesDone: Int, filesTotal: Int, bytesDone: Int64, bytesTotal: Int64, currentFile: String?) {
+        self.filesDone = filesDone; self.filesTotal = filesTotal
+        self.bytesDone = bytesDone; self.bytesTotal = bytesTotal; self.currentFile = currentFile
+    }
+}
+
 public struct ImportReport: Sendable, Equatable {
     public var copied = 0          // items with at least one file newly copied
     public var skipped = 0         // items already on the Mac
@@ -20,7 +32,7 @@ public final class Importer: @unchecked Sendable {
     private let lock = NSLock()
     private var cancelled = false
 
-    public var onProgress: (@Sendable (_ done: Int, _ total: Int) -> Void)?
+    public var onProgress: (@Sendable (ImportProgress) -> Void)?
 
     public init(source: DeviceSource, destination: URL, ledger: Ledger, fileManager: FileManager = .default) {
         self.source = source; self.destination = destination; self.ledger = ledger; self.fm = fileManager
@@ -50,15 +62,19 @@ public final class Importer: @unchecked Sendable {
         var report = ImportReport()
         var verified: [RawFile] = []
         var stopped = false
-        let total = items.reduce(0) { $0 + $1.files.count }
-        var count = 0
+        var prog = ImportProgress(filesDone: 0, filesTotal: items.reduce(0) { $0 + $1.files.count },
+                                  bytesDone: 0, bytesTotal: items.reduce(0) { $0 + $1.totalBytes }, currentFile: nil)
+        onProgress?(prog)
         for f in items.flatMap(\.files) where done[f.name] == nil { log(f.name, .listed) }
 
         itemLoop: for item in items {
             var newlyCopied = false, allAlready = true
             for file in item.files {
                 if isCancelled { report.cancelled = true; stopped = true; break itemLoop }
-                count += 1; defer { onProgress?(count, total) }
+                prog.currentFile = file.name
+                let bytesBefore = prog.bytesDone
+                defer { prog.filesDone += 1; prog.bytesDone = bytesBefore + file.size; onProgress?(prog) }
+                let snapshot = prog
                 switch done[file.name] {
                 case .gone_from_phone?:
                     allAlready = false; continue
@@ -66,7 +82,9 @@ public final class Importer: @unchecked Sendable {
                 // so a file verified in another folder is copied again.
                 default: break
                 }
-                switch await copy(file) {
+                switch await copy(file, progress: { [onProgress] got in
+                    var p = snapshot; p.bytesDone = bytesBefore + got; onProgress?(p)
+                }) {
                 case .already:
                     verified.append(file)
                 case .copied:
@@ -105,7 +123,7 @@ public final class Importer: @unchecked Sendable {
 
     private enum CopyResult { case already, copied, failed(String) }
 
-    private func copy(_ file: RawFile) async -> CopyResult {
+    private func copy(_ file: RawFile, progress: @escaping @Sendable (Int64) -> Void) async -> CopyResult {
         let target: URL
         switch destinationFor(file) {
         case .exists(let name):
@@ -117,7 +135,7 @@ public final class Importer: @unchecked Sendable {
         let partial = target.appendingPathExtension("partial")
         log(file.name, .copying)
         do {
-            try await source.download(file, to: partial)
+            try await source.download(file, to: partial, progress: progress)
             let size = (try fm.attributesOfItem(atPath: partial.path)[.size] as? Int64) ?? -1
             guard size == file.size else {
                 try? fm.removeItem(at: partial)

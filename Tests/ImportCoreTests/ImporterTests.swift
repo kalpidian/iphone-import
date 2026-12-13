@@ -155,3 +155,22 @@ private struct Rig {
     #expect(rep.copied == 1)
     #expect(FileManager.default.fileExists(atPath: otherDest.appendingPathComponent("IMG_1.JPG").path))
 }
+
+@Test func progressCountsBytesWhileAFileIsCopying() async {
+    let r = Rig([mov("IMG_9", seconds: 55, size: 1000)])
+    let seen = ProgressLog()
+    r.importer.onProgress = { p in seen.add(p) }
+    _ = await r.importer.run(r.items, deleteAfter: false)
+    let midFile = seen.all.filter { $0.filesDone == 0 && $0.bytesDone > 0 && $0.bytesDone < 1000 }
+    #expect(!midFile.isEmpty)
+    #expect(midFile.first?.currentFile == "IMG_9.MOV")
+    #expect(seen.all.last?.bytesDone == 1000)
+    #expect(seen.all.last?.bytesTotal == 1000)
+}
+
+final class ProgressLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [ImportProgress] = []
+    func add(_ p: ImportProgress) { lock.withLock { items.append(p) } }
+    var all: [ImportProgress] { lock.withLock { items } }
+}

@@ -10,7 +10,7 @@ import ImportCore
 
     var destination: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures/iPhone")
     var importing = false
-    var progress: (done: Int, total: Int) = (0, 0)
+    var progress = ImportProgress(filesDone: 0, filesTotal: 0, bytesDone: 0, bytesTotal: 0, currentFile: nil)
     var report: ImportReport?
     var unfinishedLedger: URL?
     private var importer: Importer?
@@ -41,8 +41,10 @@ import ImportCore
         try? FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
         let ledger = resume.map { Ledger(existing: $0) } ?? Ledger(folder: Ledger.defaultFolder)
         let imp = Importer(source: source, destination: destination, ledger: ledger)
-        imp.onProgress = { [weak self] done, total in Task { @MainActor in self?.progress = (done, total) } }
-        importer = imp; importing = true; report = nil; progress = (0, items.reduce(0) { $0 + $1.files.count })
+        imp.onProgress = { [weak self] p in Task { @MainActor in self?.progress = p } }
+        importer = imp; importing = true; report = nil
+        progress = ImportProgress(filesDone: 0, filesTotal: items.reduce(0) { $0 + $1.files.count },
+                                  bytesDone: 0, bytesTotal: items.reduce(0) { $0 + $1.totalBytes }, currentFile: nil)
         Task {
             let r = if let resume { await imp.resume(from: resume, items: items, deleteAfter: deleteAfter) }
                     else { await imp.run(items, deleteAfter: deleteAfter) }

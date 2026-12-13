@@ -13,7 +13,8 @@ public protocol DeviceSource: AnyObject, Sendable {
     var events: AsyncStream<DeviceEvent> { get }
     func openSession() async
     func list() async -> [RawFile]
-    func download(_ file: RawFile, to url: URL) async throws
+    /// `progress` receives bytes received so far for this file, while it copies.
+    func download(_ file: RawFile, to url: URL, progress: @escaping @Sendable (Int64) -> Void) async throws
     /// Returns file name -> failure reason for each file the phone did not delete.
     func delete(_ files: [RawFile]) async -> [String: String]
 }

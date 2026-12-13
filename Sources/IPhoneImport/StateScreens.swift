@@ -52,14 +52,22 @@ struct ImportingScreen: View {
         VStack(spacing: 14) {
             Text(model.session.state == .reconnecting ? "Reconnecting. Your import picks up where it stopped." : "Importing")
                 .font(Type.ui(17, .bold))
-            ProgressView(value: Double(model.progress.done), total: Double(max(model.progress.total, 1)))
+            let p = model.progress
+            ProgressView(value: Double(p.bytesDone), total: Double(max(p.bytesTotal, 1)))
                 .tint(Ocean.accent)
                 .frame(width: 320)
-            Text("\(model.progress.done.formatted()) of \(model.progress.total.formatted()) files")
+            Text("\(p.filesDone.formatted()) of \(p.filesTotal.formatted()) files. \(mb(p.bytesDone)) of \(mb(p.bytesTotal)).")
                 .font(Type.ui(13).monospacedDigit()).foregroundStyle(Ocean.muted)
+            if let f = p.currentFile {
+                Text("Copying \(f)").font(Type.ui(12)).foregroundStyle(Ocean.muted)
+            }
             Button("Cancel") { model.cancelImport() }
         }
     }
+}
+
+private func mb(_ bytes: Int64) -> String {
+    ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
 }
 
 struct FinishedScreen: View {
