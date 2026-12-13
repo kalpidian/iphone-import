@@ -21,11 +21,21 @@ struct IPhoneImportApp: App {
         WindowGroup("iPhone Import") {
             MainWindow()
                 .environment(model)
-                .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
+                .onChange(of: appearance, initial: true) { applyAppearance(appearance) }
                 .frame(minWidth: 760, minHeight: 520)
                 .onAppear { model.start() }
         }
         Settings { SettingsView() }
+    }
+}
+
+/// Sets the whole app's appearance. nil = follow the Mac's own setting.
+/// (SwiftUI's preferredColorScheme(nil) does not undo an earlier Light or Dark.)
+@MainActor func applyAppearance(_ choice: String) {
+    NSApp.appearance = switch choice {
+    case "light": NSAppearance(named: .aqua)
+    case "dark": NSAppearance(named: .darkAqua)
+    default: nil
     }
 }
 
