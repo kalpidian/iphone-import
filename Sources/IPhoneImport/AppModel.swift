@@ -1,14 +1,21 @@
 import Foundation
+import CoreGraphics
 import Observation
 import ImportCore
 
 /// Owns the phone session, the library and the import. The views read it; they decide nothing.
 @MainActor @Observable final class AppModel {
-    let source = ImageCaptureSource()
+    /// `--demo`: a made-up phone, imports go to a temporary folder. For screenshots and trying the app.
+    static let isDemo = CommandLine.arguments.contains("--demo")
+    private let realSource: ImageCaptureSource?
+    private let demoSource: DemoSource?
+    var source: DeviceSource { (demoSource as DeviceSource?) ?? realSource! }
     let session: PhoneSession
     let library = Library()
 
-    var destination: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures/iPhone")
+    var destination: URL = AppModel.isDemo
+        ? FileManager.default.temporaryDirectory.appendingPathComponent("iPhone Import demo")
+        : FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures/iPhone")
     var importing = false
     var progress = ImportProgress(filesDone: 0, filesTotal: 0, bytesDone: 0, bytesTotal: 0, currentFile: nil)
     var report: ImportReport?
@@ -16,15 +23,24 @@ import ImportCore
     private var importer: Importer?
     private var started = false
 
-    init() { session = PhoneSession(source: source) }
+    init() {
+        if Self.isDemo { demoSource = DemoSource(); realSource = nil } else { realSource = ImageCaptureSource(); demoSource = nil }
+        session = PhoneSession(source: (demoSource as DeviceSource?) ?? realSource!)
+    }
+
+    func thumbnail(for name: String) async -> CGImage? {
+        if let demoSource { return await demoSource.thumbnail(for: name) }
+        return await realSource?.thumbnail(for: name)
+    }
 
     func start() {
         guard !started else { return }
         started = true
         try? Ledger.deleteOlderThan(days: 30, in: Ledger.defaultFolder, now: Date())
-        unfinishedLedger = (try? Ledger.unfinished(in: Ledger.defaultFolder))?.last
+        if !Self.isDemo { unfinishedLedger = (try? Ledger.unfinished(in: Ledger.defaultFolder))?.last }
         session.start()
-        source.start()
+        demoSource?.start()
+        realSource?.start()
     }
 
     func filesChanged() { library.replaceItems(pairLivePhotos(session.files)) }
@@ -39,7 +55,8 @@ import ImportCore
         }
         guard !items.isEmpty, !importing else { return }
         try? FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
-        let ledger = resume.map { Ledger(existing: $0) } ?? Ledger(folder: Ledger.defaultFolder)
+        let ledgerFolder = Self.isDemo ? destination.appendingPathComponent(".ledgers") : Ledger.defaultFolder
+        let ledger = resume.map { Ledger(existing: $0) } ?? Ledger(folder: ledgerFolder)
         let imp = Importer(source: source, destination: destination, ledger: ledger)
         imp.onProgress = { [weak self] p in Task { @MainActor in self?.progress = p } }
         importer = imp; importing = true; report = nil

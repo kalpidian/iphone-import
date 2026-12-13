@@ -81,6 +81,6 @@ struct Tile: View {
         .buttonStyle(.plain)
         .accessibilityLabel("\(item.kind == .video ? "Video" : "Photo") \(item.id)")
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .task(id: item.id) { image = await model.source.thumbnail(for: item.id) }
+        .task(id: item.id) { image = await model.thumbnail(for: item.id) }
     }
 }
