@@ -1,7 +1,19 @@
 import SwiftUI
+import AppKit
+
+/// A bare executable (swift run) starts as a background process with no Dock icon or window.
+/// This makes it a normal app and brings its window to the front.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
+}
 
 @main
 struct IPhoneImportApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel()
     @AppStorage("appearance") private var appearance = "system"
 
