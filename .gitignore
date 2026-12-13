@@ -1,0 +1,5 @@
+.build/
+spikes/out/
+*.app
+build/
+.superpowers/
