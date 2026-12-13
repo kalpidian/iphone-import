@@ -144,3 +144,14 @@ private struct Rig {
     _ = await r.importer.run(r.items, deleteAfter: false)
     #expect(r.steps("IMG_2.JPG") == [.listed])
 }
+
+@Test func resumeRecopiesVerifiedFilesMissingFromDestination() async {
+    let r = Rig([jpg("IMG_1", size: 10)])
+    _ = await r.importer.run(r.items, deleteAfter: false)
+    let otherDest = FileManager.default.temporaryDirectory.appendingPathComponent("dest2-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: otherDest, withIntermediateDirectories: true)
+    let second = Importer(source: r.phone, destination: otherDest, ledger: r.ledger)
+    let rep = await second.resume(from: r.ledger.url, items: r.items, deleteAfter: false)
+    #expect(rep.copied == 1)
+    #expect(FileManager.default.fileExists(atPath: otherDest.appendingPathComponent("IMG_1.JPG").path))
+}

@@ -62,8 +62,8 @@ public final class Importer: @unchecked Sendable {
                 switch done[file.name] {
                 case .gone_from_phone?:
                     allAlready = false; continue
-                case .checked_on_mac?, .already_on_mac?:
-                    verified.append(file); allAlready = false; continue
+                // checked_on_mac / already_on_mac: copy() re-checks the destination folder,
+                // so a file verified in another folder is copied again.
                 default: break
                 }
                 switch await copy(file) {
