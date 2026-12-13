@@ -10,6 +10,8 @@ final class FakeDeviceSource: DeviceSource, @unchecked Sendable {
     var deleteFailures: [String: String] = [:]
     var deleteLies: Set<String> = []        // reports success but the file stays
     var onDownload: ((RawFile) -> Void)?
+    var relistUnavailable = false              // list() returns nil after a delete (phone gone)
+    var deleteAlsoRemoves: [String: [String]] = [:]   // deleting a name also removes these names
     private(set) var deleteCalls = 0
     private(set) var downloads: [String] = []
 
@@ -17,7 +19,7 @@ final class FakeDeviceSource: DeviceSource, @unchecked Sendable {
 
     let events = AsyncStream<DeviceEvent> { _ in }
     func openSession() async {}
-    func list() async -> [RawFile] { files }
+    func list() async -> [RawFile]? { (relistUnavailable && deleteCalls > 0) ? nil : files }
 
     func download(_ file: RawFile, to url: URL, progress: @escaping @Sendable (Int64) -> Void) async throws {
         downloads.append(file.name)
@@ -36,9 +38,10 @@ final class FakeDeviceSource: DeviceSource, @unchecked Sendable {
         for f in toDelete {
             if let r = deleteFailures[f.name] { failed[f.name] = r; continue }
             if deleteLies.contains(f.name) { continue }
-            files.removeAll { $0.name == f.name }
-            files = files.map { RawFile(name: $0.name, uti: $0.uti, size: $0.size, created: $0.created, duration: $0.duration,
-                                        sidecars: $0.sidecars.filter { $0.name != f.name }) }
+            let gone = [f.name] + (deleteAlsoRemoves[f.name] ?? [])
+            files.removeAll { gone.contains($0.name) }
+            files = files.map { RawFile(id: $0.id, name: $0.name, uti: $0.uti, size: $0.size, created: $0.created, duration: $0.duration,
+                                        sidecars: $0.sidecars.filter { !gone.contains($0.name) }) }
         }
         return failed
     }

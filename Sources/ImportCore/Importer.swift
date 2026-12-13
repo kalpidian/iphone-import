@@ -20,6 +20,7 @@ public struct ImportReport: Sendable, Equatable {
     public var failed: [String: String] = [:]       // file name -> reason
     public var cancelled = false
     public var saved: [String] = []                 // names in the destination folder, this run
+    public var alsoRemoved: [String] = []           // names the iPhone removed that were not in this import
     public init() {}
 }
 
@@ -32,6 +33,7 @@ public final class Importer: @unchecked Sendable {
     private let fm: FileManager
     private let lock = NSLock()
     private var cancelled = false
+    private var savedThisRun: Set<String> = []
 
     public var onProgress: (@Sendable (ImportProgress) -> Void)?
 
@@ -54,19 +56,21 @@ public final class Importer: @unchecked Sendable {
         return await importItems(items, deleteAfter: deleteAfter, done: last)
     }
 
-    private func log(_ file: String, _ step: LedgerStep, bytes: Int64? = nil, reason: String? = nil, savedAs: String? = nil) {
-        try? ledger.append(LedgerEvent(t: Date(), file: file, step: step, bytes: bytes, reason: reason, savedAs: savedAs))
+    private func log(_ file: RawFile, _ step: LedgerStep, bytes: Int64? = nil, reason: String? = nil, savedAs: String? = nil) {
+        try? ledger.append(LedgerEvent(t: Date(), file: file.name, step: step, bytes: bytes, reason: reason, savedAs: savedAs,
+                                       id: file.id == file.name ? nil : file.id))
     }
 
     private func importItems(_ items: [DeviceItem], deleteAfter: Bool, done: [String: LedgerStep]) async -> ImportReport {
         resetCancel()
+        savedThisRun = []
         var report = ImportReport()
         var verified: [RawFile] = []
         var stopped = false
         var prog = ImportProgress(filesDone: 0, filesTotal: items.reduce(0) { $0 + $1.files.count },
                                   bytesDone: 0, bytesTotal: items.reduce(0) { $0 + $1.totalBytes }, currentFile: nil)
         onProgress?(prog)
-        for f in items.flatMap(\.files) where done[f.name] == nil { log(f.name, .listed) }
+        for f in items.flatMap(\.files) where done[f.id] == nil { log(f, .listed) }
 
         itemLoop: for item in items {
             var newlyCopied = false, allAlready = true
@@ -76,7 +80,7 @@ public final class Importer: @unchecked Sendable {
                 let bytesBefore = prog.bytesDone
                 defer { prog.filesDone += 1; prog.bytesDone = bytesBefore + file.size; onProgress?(prog) }
                 let snapshot = prog
-                switch done[file.name] {
+                switch done[file.id] {
                 case .gone_from_phone?:
                     allAlready = false; continue
                 // checked_on_mac / already_on_mac: copy() re-checks the destination folder,
@@ -101,23 +105,54 @@ public final class Importer: @unchecked Sendable {
 
         // Delete only when every file reached the Mac safely and nothing stopped the run.
         guard deleteAfter, !stopped, !verified.isEmpty else { return report }
-        for f in verified { log(f.name, .delete_requested) }
-        let failures = await source.delete(verified)
-        let stillThere = Set(await source.list().flatMap { [$0.name] + $0.sidecars.map(\.name) })
-        var goneNames = Set<String>()
-        for f in verified {
+        guard let before = await source.list() else {
+            for f in verified { report.notDeleted[f.name] = "iPhone not connected"; log(f, .delete_failed, reason: "iPhone not connected") }
+            return report
+        }
+        let beforeAll = before.flatMap { [$0] + $0.sidecars }
+
+        // An edited version (IMG_E1234) left on the phone may be removed with its original. Keep both.
+        let verifiedIDs = Set(verified.map(\.id))
+        var toDelete = verified
+        for item in items where item.files.allSatisfy({ verifiedIDs.contains($0.id) }) {
+            guard let edited = editedName(of: item.primary.name) else { continue }
+            let left = beforeAll.first { ($0.name as NSString).deletingPathExtension == edited && !verifiedIDs.contains($0.id) }
+            if let left {
+                let reason = "edited version \(left.name) is not in this import"
+                let ids = Set(item.files.map(\.id))
+                toDelete.removeAll { ids.contains($0.id) }
+                report.notDeleted[item.primary.name] = reason
+                for f in item.files { log(f, .delete_failed, reason: reason) }
+            }
+        }
+        guard !toDelete.isEmpty else { return report }
+
+        for f in toDelete { log(f, .delete_requested) }
+        let failures = await source.delete(toDelete)
+        guard let after = await source.list() else {
+            for f in toDelete {
+                let reason = failures[f.name] ?? "could not re-check the iPhone after delete"
+                report.notDeleted[f.name] = reason; log(f, .delete_failed, reason: reason)
+            }
+            return report
+        }
+        let afterIDs = Set(after.flatMap { [$0.id] + $0.sidecars.map(\.id) })
+        let requested = Set(toDelete.map(\.id))
+        report.alsoRemoved = beforeAll.filter { !afterIDs.contains($0.id) && !requested.contains($0.id) }.map(\.name).sorted()
+        var goneIDs = Set<String>()
+        for f in toDelete {
             if let reason = failures[f.name] {
-                report.notDeleted[f.name] = reason; log(f.name, .delete_failed, reason: reason)
-            } else if stillThere.contains(f.name) {
+                report.notDeleted[f.name] = reason; log(f, .delete_failed, reason: reason)
+            } else if afterIDs.contains(f.id) {
                 let reason = "still on iPhone after delete"
-                report.notDeleted[f.name] = reason; log(f.name, .delete_failed, reason: reason)
+                report.notDeleted[f.name] = reason; log(f, .delete_failed, reason: reason)
             } else {
-                goneNames.insert(f.name); log(f.name, .gone_from_phone)
+                goneIDs.insert(f.id); log(f, .gone_from_phone)
             }
         }
         report.deleted = items.filter { item in
-            item.files.allSatisfy { goneNames.contains($0.name) || done[$0.name] == .gone_from_phone }
-                && item.files.contains { goneNames.contains($0.name) }
+            item.files.allSatisfy { goneIDs.contains($0.id) || done[$0.id] == .gone_from_phone }
+                && item.files.contains { goneIDs.contains($0.id) }
         }.count
         return report
     }
@@ -128,37 +163,46 @@ public final class Importer: @unchecked Sendable {
         let target: URL
         switch destinationFor(file) {
         case .exists(let name):
-            log(file.name, .already_on_mac, bytes: file.size, savedAs: name)
+            log(file, .already_on_mac, bytes: file.size, savedAs: name)
             return .already(name)
         case .free(let url):
             target = url
         }
         let partial = target.appendingPathExtension("partial")
-        log(file.name, .copying)
+        log(file, .copying)
         do {
             try await source.download(file, to: partial, progress: progress)
             let size = (try fm.attributesOfItem(atPath: partial.path)[.size] as? Int64) ?? -1
             guard size == file.size else {
                 try? fm.removeItem(at: partial)
                 let reason = "size on Mac \(size) does not match iPhone \(file.size)"
-                log(file.name, .copy_failed, reason: reason)
+                log(file, .copy_failed, reason: reason)
                 return .failed(reason)
             }
             try fm.moveItem(at: partial, to: target)
-            log(file.name, .copied, bytes: size)
-            log(file.name, .checked_on_mac, bytes: size, savedAs: target.lastPathComponent)
+            savedThisRun.insert(target.lastPathComponent)
+            log(file, .copied, bytes: size)
+            log(file, .checked_on_mac, bytes: size, savedAs: target.lastPathComponent)
             return .copied(target.lastPathComponent)
         } catch {
             try? fm.removeItem(at: partial)
             let reason = error.localizedDescription
-            log(file.name, .copy_failed, reason: reason)
+            log(file, .copy_failed, reason: reason)
             return .failed(reason)
         }
     }
 
+    /// iPhone names an edited render IMG_E1234 next to IMG_1234. Returns the edited base name, or nil.
+    private func editedName(of name: String) -> String? {
+        let base = (name as NSString).deletingPathExtension
+        guard let u = base.firstIndex(of: "_"), !base[base.index(after: u)...].hasPrefix("E") else { return nil }
+        return String(base[...u]) + "E" + String(base[base.index(after: u)...])
+    }
+
     private enum Destination { case exists(String), free(URL) }
 
-    /// Same name and size: already on the Mac. Same name, other size: "name (2).ext", "name (3).ext", ...
+    /// Same name and size, from before this run: already on the Mac.
+    /// Same name with another size, or saved earlier in this run by another file: "name (2).ext", ...
     private func destinationFor(_ file: RawFile) -> Destination {
         let base = (file.name as NSString).deletingPathExtension
         let ext = (file.name as NSString).pathExtension
@@ -167,7 +211,7 @@ public final class Importer: @unchecked Sendable {
             let name = n == 1 ? file.name : "\(base) (\(n))" + (ext.isEmpty ? "" : ".\(ext)")
             let url = destination.appendingPathComponent(name)
             guard let attrs = try? fm.attributesOfItem(atPath: url.path) else { return .free(url) }
-            if (attrs[.size] as? Int64) == file.size { return .exists(name) }
+            if (attrs[.size] as? Int64) == file.size, !savedThisRun.contains(name) { return .exists(name) }
             n += 1
         }
     }

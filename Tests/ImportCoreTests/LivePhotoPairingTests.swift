@@ -9,9 +9,14 @@ import Testing
     #expect(items[0].liveClip?.name == "IMG_4412.MOV")
 }
 
-@Test func aaeSidecarIsNotCopied() {
+@Test func allSidecarsTravelWithTheirPhoto() {
     let items = pairLivePhotos([jpg("IMG_4412", sidecars: [mov("IMG_4412", seconds: 2.9), aae("IMG_4412")])])
-    #expect(items[0].files.map(\.name) == ["IMG_4412.JPG", "IMG_4412.MOV"])
+    #expect(items[0].files.map(\.name) == ["IMG_4412.JPG", "IMG_4412.MOV", "IMG_4412.AAE"])
+}
+
+@Test func twoFilesWithTheSameNameAreTwoItems() {
+    let items = pairLivePhotos([heic("IMG_0001", size: 10, id: "a"), heic("IMG_0001", size: 20, id: "b")])
+    #expect(Set(items.map(\.id)) == ["a", "b"])
 }
 
 @Test func photoAndShortClipWithSameBaseNameBecomeOneItem() {

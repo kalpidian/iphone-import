@@ -12,7 +12,8 @@ public enum DeviceEvent: Sendable, Equatable {
 public protocol DeviceSource: AnyObject, Sendable {
     var events: AsyncStream<DeviceEvent> { get }
     func openSession() async
-    func list() async -> [RawFile]
+    /// nil when the phone is not reachable.
+    func list() async -> [RawFile]?
     /// `progress` receives bytes received so far for this file, while it copies.
     func download(_ file: RawFile, to url: URL, progress: @escaping @Sendable (Int64) -> Void) async throws
     /// Returns file name -> failure reason for each file the phone did not delete.

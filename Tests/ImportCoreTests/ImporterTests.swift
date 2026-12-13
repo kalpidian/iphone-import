@@ -181,3 +181,44 @@ final class ProgressLog: @unchecked Sendable {
     let rep = await r.importer.run(r.items, deleteAfter: false)
     #expect(rep.saved.sorted() == ["IMG_0001 (2).HEIC", "IMG_1.JPG", "IMG_1.MOV"])
 }
+
+@Test func duplicateNamesInOneImportAreBothCopied() async {
+    let r = Rig([heic("IMG_0001", size: 10, id: "a"), heic("IMG_0001", size: 20, created: day0.addingTimeInterval(-60), id: "b")])
+    let rep = await r.importer.run(r.items, deleteAfter: false)
+    #expect(rep.failed.isEmpty)
+    #expect(rep.copied == 2)
+    #expect(Set([r.onDisk("IMG_0001.HEIC"), r.onDisk("IMG_0001 (2).HEIC")]) == [10, 20])
+}
+
+@Test func sameSizeTwinsInOneImportAreBothCopied() async {
+    let r = Rig([jpg("IMG_4056", size: 10, id: "a"), jpg("IMG_4056", size: 10, created: day0.addingTimeInterval(-60), id: "b")])
+    let rep = await r.importer.run(r.items, deleteAfter: false)
+    #expect(rep.copied == 2)
+    #expect(r.onDisk("IMG_4056 (2).JPG") == 10)
+}
+
+@Test func relistUnavailableIsNotProofOfDeletion() async {
+    let r = Rig([jpg("IMG_1", size: 10)])
+    r.phone.relistUnavailable = true
+    r.phone.deleteLies = ["IMG_1.JPG"]
+    let rep = await r.importer.run(r.items, deleteAfter: true)
+    #expect(rep.deleted == 0)
+    #expect(rep.notDeleted["IMG_1.JPG"] == "could not re-check the iPhone after delete")
+}
+
+@Test func editedVersionNotImportedBlocksDeleteOfOriginal() async {
+    let r = Rig([jpg("IMG_1", size: 10), jpg("IMG_E1", size: 10, created: day0.addingTimeInterval(-60))])
+    let original = r.items.filter { $0.id == "IMG_1.JPG" }
+    let rep = await r.importer.run(original, deleteAfter: true)
+    #expect(rep.deleted == 0)
+    #expect(rep.notDeleted["IMG_1.JPG"] == "edited version IMG_E1.JPG is not in this import")
+    #expect(r.phone.files.count == 2)
+}
+
+@Test func filesRemovedByTheIPhoneButNotImportedAreReported() async {
+    let r = Rig([jpg("IMG_1", size: 10), jpg("IMG_9", size: 10, created: day0.addingTimeInterval(-60))])
+    r.phone.deleteAlsoRemoves = ["IMG_1.JPG": ["IMG_9.JPG"]]
+    let one = r.items.filter { $0.id == "IMG_1.JPG" }
+    let rep = await r.importer.run(one, deleteAfter: true)
+    #expect(rep.alsoRemoved == ["IMG_9.JPG"])
+}

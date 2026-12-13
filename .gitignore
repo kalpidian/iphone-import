@@ -3,3 +3,4 @@ spikes/out/
 *.app
 build/
 .superpowers/
+.DS_Store

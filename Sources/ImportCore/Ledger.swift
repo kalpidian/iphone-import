@@ -11,13 +11,14 @@ public enum LedgerStep: String, Codable, Sendable {
 public struct LedgerEvent: Codable, Sendable, Equatable {
     public let t: Date
     public let file: String
+    public let id: String?          // unique file id when names repeat
     public let step: LedgerStep
     public let bytes: Int64?
     public let reason: String?
     public let savedAs: String?
 
-    public init(t: Date, file: String, step: LedgerStep, bytes: Int64? = nil, reason: String? = nil, savedAs: String? = nil) {
-        self.t = t; self.file = file; self.step = step; self.bytes = bytes; self.reason = reason; self.savedAs = savedAs
+    public init(t: Date, file: String, step: LedgerStep, bytes: Int64? = nil, reason: String? = nil, savedAs: String? = nil, id: String? = nil) {
+        self.t = t; self.file = file; self.id = id; self.step = step; self.bytes = bytes; self.reason = reason; self.savedAs = savedAs
     }
 }
 
@@ -68,7 +69,7 @@ public final class Ledger: @unchecked Sendable {
 
     public static func lastStep(in events: [LedgerEvent]) -> [String: LedgerStep] {
         var m: [String: LedgerStep] = [:]
-        for e in events { m[e.file] = e.step }
+        for e in events { m[e.id ?? e.file] = e.step }
         return m
     }
 

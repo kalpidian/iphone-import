@@ -12,7 +12,7 @@ Image Capture users report the same problems again and again: it freezes on larg
 
 ## What it does
 
-- **Photos / Videos filter.** One click. Live Photo clips stay attached to their photo and never clutter the Videos list.
+- **Photos / Videos filter.** One click. Live Photo clips and edit records (`.AAE`) travel with their photo and never clutter the Videos list.
 - **Grid grouped by day**, with **Select day** and **Select all shown**. No Shift+Click needed.
 - **Delete from iPhone after import**, off by default, next to the Import button where you can see it.
 - **Honest deletion.** A file is deleted from the phone only after its copy on the Mac is size-checked. Afterwards the app lists the phone again and names any file that is still there, with the reason.
@@ -60,7 +60,7 @@ Try it without an iPhone:
 open "build/iPhone Import.app" --args --demo
 ```
 
-Demo mode shows made-up items, copies dummy files to a temporary folder, and never deletes.
+Demo mode shows made-up items, copies dummy files to a temporary folder by default, and never deletes.
 
 Run the tests:
 
@@ -83,7 +83,9 @@ Open it in any text editor to see exactly what happened to each file. Ledgers ol
 ## Known limits
 
 - ImageCaptureCore error -9934 sometimes stops a copy of a large video, without a cable pull. Cause not known. The import stops safely, deletes nothing, and can be resumed.
-- Not in version 1: sorting into date folders, merging Live Photos into one file, converting to JPEG, copying Photos edit records (`.AAE`).
+- An original whose edited version (`IMG_E1234`) stays on the phone is not deleted: the iPhone may remove both together. Import both to delete them.
+- File names repeat on real iPhones (14 repeated names on the test phone, run R1). Each file is tracked by its own id, and a second file with the same name is saved as `name (2).ext`.
+- Not in version 1: sorting into date folders, merging Live Photos into one file, converting to JPEG.
 
 ## Design
 

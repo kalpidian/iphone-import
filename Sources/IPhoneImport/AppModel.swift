@@ -36,14 +36,20 @@ import ImportCore
     func start() {
         guard !started else { return }
         started = true
-        try? Ledger.deleteOlderThan(days: 30, in: Ledger.defaultFolder, now: Date())
-        if !Self.isDemo { unfinishedLedger = (try? Ledger.unfinished(in: Ledger.defaultFolder))?.last }
+        if !Self.isDemo {
+            try? Ledger.deleteOlderThan(days: 30, in: Ledger.defaultFolder, now: Date())
+            unfinishedLedger = (try? Ledger.unfinished(in: Ledger.defaultFolder))?.last
+        }
         session.start()
         demoSource?.start()
         realSource?.start()
     }
 
-    func filesChanged() { library.replaceItems(pairLivePhotos(session.files)) }
+    /// A dropped cable empties the session's file list. Keep the grid and the selection until the phone is back.
+    func filesChanged() {
+        if session.files.isEmpty, session.state == .reconnecting { return }
+        library.replaceItems(pairLivePhotos(session.files))
+    }
 
     func startImport(deleteAfter: Bool, resume: URL? = nil) {
         let items: [DeviceItem]

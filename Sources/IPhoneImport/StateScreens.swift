@@ -23,9 +23,6 @@ struct StateScreen: View {
             case .ready:
                 Message(title: "No photos or videos on this iPhone.", body: nil)
             }
-            if let ledger = model.unfinishedLedger, !model.library.items.isEmpty || state != .noPhone {
-                ResumeBanner(ledger: ledger)
-            }
         }
         .frame(maxWidth: 440)
     }
@@ -38,8 +35,9 @@ struct ResumeBanner: View {
     var body: some View {
         HStack {
             Text("Your last import did not finish.")
+            Spacer()
             Button("Resume last import") { model.startImport(deleteAfter: deleteAfter, resume: ledger) }
-                .disabled(model.library.items.isEmpty)
+                .buttonStyle(.borderedProminent).tint(Ocean.accent)
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 16).fill(Ocean.paper2))
@@ -82,6 +80,10 @@ struct FinishedScreen: View {
                 Text("Not copied:").font(Type.ui(13, .medium))
                 ForEach(report.failed.sorted(by: { $0.key < $1.key }), id: \.key) { Text("\($0.key): \($0.value)").foregroundStyle(Ocean.muted) }
                 Text("Nothing was deleted from your iPhone. Choose Resume to continue.").foregroundStyle(Ocean.muted)
+            }
+            if !report.alsoRemoved.isEmpty {
+                Text("The iPhone also removed \(report.alsoRemoved.count) file(s) that were not in this import:").font(Type.ui(13, .medium))
+                Text(report.alsoRemoved.joined(separator: ", ")).foregroundStyle(Ocean.muted)
             }
             if !report.notDeleted.isEmpty {
                 Text("\(report.notDeleted.count) not deleted from iPhone:").font(Type.ui(13, .medium))

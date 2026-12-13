@@ -8,6 +8,9 @@ struct MainWindow: View {
         VStack(spacing: 0) {
             TopBar()
             Divider().overlay(Ocean.rule)
+            if let ledger = model.unfinishedLedger, showsGrid, !model.importing, model.report == nil {
+                ResumeBanner(ledger: ledger).padding(.horizontal, 16).padding(.top, 10)
+            }
             ZStack {
                 Ocean.surface
                 content
