@@ -174,3 +174,10 @@ final class ProgressLog: @unchecked Sendable {
     func add(_ p: ImportProgress) { lock.withLock { items.append(p) } }
     var all: [ImportProgress] { lock.withLock { items } }
 }
+
+@Test func reportListsSavedFileNames() async throws {
+    let r = Rig([jpg("IMG_1", size: 10, sidecars: [mov("IMG_1", seconds: 2, size: 20)]), heic("IMG_0001", size: 10, created: day0.addingTimeInterval(-60))])
+    try Data(count: 99).write(to: r.dest.appendingPathComponent("IMG_0001.HEIC"))
+    let rep = await r.importer.run(r.items, deleteAfter: false)
+    #expect(rep.saved.sorted() == ["IMG_0001 (2).HEIC", "IMG_1.JPG", "IMG_1.MOV"])
+}

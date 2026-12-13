@@ -88,7 +88,11 @@ struct FinishedScreen: View {
                 ForEach(report.notDeleted.sorted(by: { $0.key < $1.key }), id: \.key) { Text("\($0.key): \($0.value)").foregroundStyle(Ocean.muted) }
             }
             HStack {
-                Button("Show in Finder") { NSWorkspace.shared.open(model.destination) }
+                Button("Show in Finder") {
+                    let urls = report.saved.map { model.destination.appendingPathComponent($0) }
+                    if urls.isEmpty { NSWorkspace.shared.open(model.destination) }
+                    else { NSWorkspace.shared.activateFileViewerSelecting(urls) }
+                }
                 Button("Done") { model.report = nil; model.unfinishedLedger = (try? Ledger.unfinished(in: Ledger.defaultFolder))?.last }
                     .buttonStyle(.borderedProminent).tint(Ocean.accent)
             }

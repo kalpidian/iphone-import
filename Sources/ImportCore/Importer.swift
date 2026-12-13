@@ -19,6 +19,7 @@ public struct ImportReport: Sendable, Equatable {
     public var notDeleted: [String: String] = [:]   // file name -> reason
     public var failed: [String: String] = [:]       // file name -> reason
     public var cancelled = false
+    public var saved: [String] = []                 // names in the destination folder, this run
     public init() {}
 }
 
@@ -85,10 +86,10 @@ public final class Importer: @unchecked Sendable {
                 switch await copy(file, progress: { [onProgress] got in
                     var p = snapshot; p.bytesDone = bytesBefore + got; onProgress?(p)
                 }) {
-                case .already:
-                    verified.append(file)
-                case .copied:
-                    verified.append(file); newlyCopied = true; allAlready = false
+                case .already(let name):
+                    verified.append(file); report.saved.append(name)
+                case .copied(let name):
+                    verified.append(file); report.saved.append(name); newlyCopied = true; allAlready = false
                 case .failed(let reason):
                     report.failed[file.name] = reason
                     stopped = true
@@ -121,14 +122,14 @@ public final class Importer: @unchecked Sendable {
         return report
     }
 
-    private enum CopyResult { case already, copied, failed(String) }
+    private enum CopyResult { case already(String), copied(String), failed(String) }
 
     private func copy(_ file: RawFile, progress: @escaping @Sendable (Int64) -> Void) async -> CopyResult {
         let target: URL
         switch destinationFor(file) {
         case .exists(let name):
             log(file.name, .already_on_mac, bytes: file.size, savedAs: name)
-            return .already
+            return .already(name)
         case .free(let url):
             target = url
         }
@@ -146,7 +147,7 @@ public final class Importer: @unchecked Sendable {
             try fm.moveItem(at: partial, to: target)
             log(file.name, .copied, bytes: size)
             log(file.name, .checked_on_mac, bytes: size, savedAs: target.lastPathComponent)
-            return .copied
+            return .copied(target.lastPathComponent)
         } catch {
             try? fm.removeItem(at: partial)
             let reason = error.localizedDescription
