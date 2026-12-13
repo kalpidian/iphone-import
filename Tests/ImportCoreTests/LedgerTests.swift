@@ -48,7 +48,7 @@ private func ev(_ file: String, _ step: LedgerStep, bytes: Int64? = nil) -> Ledg
 @Test func finishedImportIsNotUnfinished() throws {
     let f = tempFolder()
     let l = Ledger(folder: f, now: { now })
-    try l.append(ev("A", .checked_on_mac)); try l.append(ev("B", .gone_from_phone)); try l.append(ev("C", .copy_failed))
+    try l.append(ev("A", .checked_on_mac)); try l.append(ev("B", .gone_from_phone)); try l.append(ev("C", .delete_failed))
     #expect(try Ledger.unfinished(in: f).isEmpty)
 }
 

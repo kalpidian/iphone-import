@@ -129,3 +129,18 @@ private struct Rig {
     #expect(r.phone.deleteCalls == 0)
     #expect(rep.copied == 1)
 }
+
+@Test func importStoppedByAFailedCopyIsUnfinished() async throws {
+    let r = Rig([jpg("IMG_1", size: 10), jpg("IMG_2", size: 10, created: day0.addingTimeInterval(-60))])
+    r.phone.failOnce = ["IMG_1.JPG"]
+    _ = await r.importer.run(r.items, deleteAfter: false)
+    let folder = r.ledger.url.deletingLastPathComponent()
+    #expect(try Ledger.unfinished(in: folder).map(\.lastPathComponent) == [r.ledger.url.lastPathComponent])
+}
+
+@Test func everySelectedFileIsListedBeforeCopying() async {
+    let r = Rig([jpg("IMG_1", size: 10), jpg("IMG_2", size: 10, created: day0.addingTimeInterval(-60))])
+    r.phone.failOnce = ["IMG_1.JPG"]
+    _ = await r.importer.run(r.items, deleteAfter: false)
+    #expect(r.steps("IMG_2.JPG") == [.listed])
+}

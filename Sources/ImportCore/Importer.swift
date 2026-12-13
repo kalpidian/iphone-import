@@ -52,6 +52,7 @@ public final class Importer: @unchecked Sendable {
         var stopped = false
         let total = items.reduce(0) { $0 + $1.files.count }
         var count = 0
+        for f in items.flatMap(\.files) where done[f.name] == nil { log(f.name, .listed) }
 
         itemLoop: for item in items {
             var newlyCopied = false, allAlready = true
@@ -65,7 +66,6 @@ public final class Importer: @unchecked Sendable {
                     verified.append(file); allAlready = false; continue
                 default: break
                 }
-                if done[file.name] == nil { log(file.name, .listed) }
                 switch await copy(file) {
                 case .already:
                     verified.append(file)

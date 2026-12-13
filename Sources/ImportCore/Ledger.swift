@@ -4,8 +4,8 @@ public enum LedgerStep: String, Codable, Sendable {
     case listed, copying, copied, checked_on_mac, already_on_mac, delete_requested, gone_from_phone
     case copy_failed, delete_failed
 
-    /// A file whose last step is one of these still has work to do.
-    var isOpen: Bool { [.listed, .copying, .copied, .delete_requested].contains(self) }
+    /// A file whose last step is one of these still has work to do. A failed copy is retried on resume.
+    var isOpen: Bool { [.listed, .copying, .copied, .copy_failed, .delete_requested].contains(self) }
 }
 
 public struct LedgerEvent: Codable, Sendable, Equatable {

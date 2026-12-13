@@ -7,6 +7,7 @@ let package = Package(
     targets: [
         .target(name: "ImportCore"),
         .executableTarget(name: "IPhoneImport", dependencies: ["ImportCore"]),
+        .executableTarget(name: "import-cli", dependencies: ["ImportCore"], path: "Sources/ImportCLI"),
         .testTarget(name: "ImportCoreTests", dependencies: ["ImportCore"]),
     ]
 )
