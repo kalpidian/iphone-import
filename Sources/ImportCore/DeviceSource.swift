@@ -1,0 +1,19 @@
+import Foundation
+
+/// What the phone layer reports, unchanged. ConnectionMonitor decides what it means.
+public enum DeviceEvent: Sendable, Equatable {
+    case found(name: String), removed
+    case sessionOpened(error: Int?)
+    case lockedFlag(Bool)
+    case itemsAdded([RawFile]), catalogPercent(Int), catalogCompleteFlag
+}
+
+/// The phone, as the app sees it. ImageCaptureSource is the real one; tests use a fake.
+public protocol DeviceSource: AnyObject, Sendable {
+    var events: AsyncStream<DeviceEvent> { get }
+    func openSession() async
+    func list() async -> [RawFile]
+    func download(_ file: RawFile, to url: URL) async throws
+    /// Returns file name -> failure reason for each file the phone did not delete.
+    func delete(_ files: [RawFile]) async -> [String: String]
+}
