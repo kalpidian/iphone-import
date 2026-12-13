@@ -1,0 +1,110 @@
+import SwiftUI
+import ImportCore
+
+/// Copy from spec 7.2.
+struct StateScreen: View {
+    @Environment(AppModel.self) private var model
+    let state: ConnectionState
+
+    var body: some View {
+        VStack(spacing: 12) {
+            switch state {
+            case .noPhone:
+                Message(title: "Connect your iPhone with a cable.", body: nil)
+            case .connecting, .listing:
+                ProgressView().controlSize(.small)
+                Message(title: "Loading your iPhone", body: "Items appear here as soon as they arrive.")
+            case .locked:
+                Message(title: "Your iPhone is locked",
+                        body: "Open your iPhone with Face ID or the passcode, then tap Trust.")
+            case .reconnecting:
+                Message(title: "Reconnecting.",
+                        body: "Your import picks up where it stopped. Tip: turn on Airplane mode while importing to stop drops.")
+            case .ready:
+                Message(title: "No photos or videos on this iPhone.", body: nil)
+            }
+            if let ledger = model.unfinishedLedger, !model.library.items.isEmpty || state != .noPhone {
+                ResumeBanner(ledger: ledger)
+            }
+        }
+        .frame(maxWidth: 440)
+    }
+}
+
+struct ResumeBanner: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage("deleteAfterImport") private var deleteAfter = false
+    let ledger: URL
+    var body: some View {
+        HStack {
+            Text("Your last import did not finish.")
+            Button("Resume last import") { model.startImport(deleteAfter: deleteAfter, resume: ledger) }
+                .disabled(model.library.items.isEmpty)
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Ocean.paper2))
+    }
+}
+
+struct ImportingScreen: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        VStack(spacing: 14) {
+            Text(model.session.state == .reconnecting ? "Reconnecting. Your import picks up where it stopped." : "Importing")
+                .font(Type.ui(17, .bold))
+            ProgressView(value: Double(model.progress.done), total: Double(max(model.progress.total, 1)))
+                .tint(Ocean.accent)
+                .frame(width: 320)
+            Text("\(model.progress.done.formatted()) of \(model.progress.total.formatted()) files")
+                .font(Type.ui(13).monospacedDigit()).foregroundStyle(Ocean.muted)
+            Button("Cancel") { model.cancelImport() }
+        }
+    }
+}
+
+struct FinishedScreen: View {
+    @Environment(AppModel.self) private var model
+    let report: ImportReport
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(report.failed.isEmpty ? (report.cancelled ? "Import cancelled." : "Import finished.") : "Import stopped.")
+                .font(Type.ui(17, .bold))
+            Text(summary).font(Type.ui(13).monospacedDigit())
+            if !report.failed.isEmpty {
+                Text("Not copied:").font(Type.ui(13, .medium))
+                ForEach(report.failed.sorted(by: { $0.key < $1.key }), id: \.key) { Text("\($0.key): \($0.value)").foregroundStyle(Ocean.muted) }
+                Text("Nothing was deleted from your iPhone. Choose Resume to continue.").foregroundStyle(Ocean.muted)
+            }
+            if !report.notDeleted.isEmpty {
+                Text("\(report.notDeleted.count) not deleted from iPhone:").font(Type.ui(13, .medium))
+                ForEach(report.notDeleted.sorted(by: { $0.key < $1.key }), id: \.key) { Text("\($0.key): \($0.value)").foregroundStyle(Ocean.muted) }
+            }
+            HStack {
+                Button("Show in Finder") { NSWorkspace.shared.open(model.destination) }
+                Button("Done") { model.report = nil; model.unfinishedLedger = (try? Ledger.unfinished(in: Ledger.defaultFolder))?.last }
+                    .buttonStyle(.borderedProminent).tint(Ocean.accent)
+            }
+            .padding(.top, 6)
+        }
+        .frame(maxWidth: 480, alignment: .leading)
+    }
+
+    private var summary: String {
+        var parts = ["Copied \(report.copied.formatted())"]
+        if report.skipped > 0 { parts.append("\(report.skipped.formatted()) already on this Mac") }
+        if report.deleted > 0 { parts.append("Deleted \(report.deleted.formatted()) from iPhone") }
+        return parts.joined(separator: ". ") + "."
+    }
+}
+
+private struct Message: View {
+    let title: String
+    let detail: String?
+    init(title: String, body: String?) { self.title = title; self.detail = body }
+    var body: some View {
+        VStack(spacing: 6) {
+            Text(title).font(Type.ui(17, .bold)).multilineTextAlignment(.center)
+            if let detail { Text(detail).foregroundStyle(Ocean.muted).multilineTextAlignment(.center) }
+        }
+    }
+}

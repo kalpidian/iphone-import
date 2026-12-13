@@ -9,6 +9,7 @@ public final class ImageCaptureSource: NSObject, DeviceSource, ICDeviceBrowserDe
     private let browser = ICDeviceBrowser()
     private var camera: ICCameraDevice?
     private var byName: [String: ICCameraFile] = [:]
+    private var thumbWaiters: [String: [CheckedContinuation<CGImage?, Never>]] = [:]
 
     public override init() {
         (events, continuation) = AsyncStream.makeStream(of: DeviceEvent.self)
@@ -71,6 +72,18 @@ public final class ImageCaptureSource: NSObject, DeviceSource, ICDeviceBrowserDe
                 if progress == nil {
                     c.resume(returning: Dictionary(uniqueKeysWithValues: files.map { ($0.name, "the iPhone refused the delete") }))
                 }
+            }
+        }
+    }
+
+    /// Small preview for one file. Requested only for tiles on screen.
+    public func thumbnail(for name: String) async -> CGImage? {
+        await withCheckedContinuation { (c: CheckedContinuation<CGImage?, Never>) in
+            DispatchQueue.main.async {
+                guard let item = self.byName[name] else { c.resume(returning: nil); return }
+                if let t = item.thumbnail { c.resume(returning: t); return }
+                self.thumbWaiters[name, default: []].append(c)
+                if self.thumbWaiters[name]!.count == 1 { item.requestThumbnail() }
             }
         }
     }
@@ -141,7 +154,10 @@ public final class ImageCaptureSource: NSObject, DeviceSource, ICDeviceBrowserDe
     public func device(_ d: ICDevice, didCloseSessionWithError error: Error?) {}
     public func device(_ d: ICDevice, didEncounterError error: Error?) {}
     public func cameraDevice(_ c: ICCameraDevice, didRemove items: [ICCameraItem]) {}
-    public func cameraDevice(_ c: ICCameraDevice, didReceiveThumbnail t: CGImage?, for i: ICCameraItem, error: Error?) {}
+    public func cameraDevice(_ c: ICCameraDevice, didReceiveThumbnail t: CGImage?, for i: ICCameraItem, error: Error?) {
+        guard let n = i.name, let waiters = thumbWaiters.removeValue(forKey: n) else { return }
+        waiters.forEach { $0.resume(returning: t) }
+    }
     public func cameraDevice(_ c: ICCameraDevice, didReceiveMetadata m: [AnyHashable: Any]?, for i: ICCameraItem, error: Error?) {}
     public func cameraDevice(_ c: ICCameraDevice, didRenameItems items: [ICCameraItem]) {}
     public func cameraDeviceDidChangeCapability(_ c: ICCameraDevice) {}
