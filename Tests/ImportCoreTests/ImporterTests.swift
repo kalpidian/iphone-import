@@ -171,10 +171,10 @@ final class ProgressLog: @unchecked Sendable {
 }
 
 @Test func sameSizeTwinsInOneImportAreBothCopied() async {
-    let r = Rig([jpg("IMG_4056", size: 10, id: "a"), jpg("IMG_4056", size: 10, created: day0.addingTimeInterval(-60), id: "b")])
+    let r = Rig([jpg("IMG_0050", size: 10, id: "a"), jpg("IMG_0050", size: 10, created: day0.addingTimeInterval(-60), id: "b")])
     let rep = await r.importer.run(r.items, deleteAfter: false)
     #expect(rep.copied == 2)
-    #expect(r.onDisk("IMG_4056 (2).JPG") == 10)
+    #expect(r.onDisk("IMG_0050 (2).JPG") == 10)
 }
 
 @Test func relistUnavailableIsNotProofOfDeletion() async {

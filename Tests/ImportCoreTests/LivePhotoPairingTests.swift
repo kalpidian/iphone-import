@@ -3,15 +3,15 @@ import Testing
 @testable import ImportCore
 
 @Test func photoWithMovSidecarBecomesOneLivePhotoItem() {
-    let items = pairLivePhotos([jpg("IMG_4412", sidecars: [mov("IMG_4412", seconds: 2.9), aae("IMG_4412")])])
+    let items = pairLivePhotos([jpg("IMG_0400", sidecars: [mov("IMG_0400", seconds: 2.9), aae("IMG_0400")])])
     #expect(items.count == 1)
     #expect(items[0].kind == .photo)
-    #expect(items[0].liveClip?.name == "IMG_4412.MOV")
+    #expect(items[0].liveClip?.name == "IMG_0400.MOV")
 }
 
 @Test func allSidecarsTravelWithTheirPhoto() {
-    let items = pairLivePhotos([jpg("IMG_4412", sidecars: [mov("IMG_4412", seconds: 2.9), aae("IMG_4412")])])
-    #expect(items[0].files.map(\.name) == ["IMG_4412.JPG", "IMG_4412.MOV", "IMG_4412.AAE"])
+    let items = pairLivePhotos([jpg("IMG_0400", sidecars: [mov("IMG_0400", seconds: 2.9), aae("IMG_0400")])])
+    #expect(items[0].files.map(\.name) == ["IMG_0400.JPG", "IMG_0400.MOV", "IMG_0400.AAE"])
 }
 
 @Test func twoFilesWithTheSameNameAreTwoItems() {

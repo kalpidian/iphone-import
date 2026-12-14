@@ -15,8 +15,8 @@ Image Capture users report the same problems again and again: it freezes on larg
 - **Photos / Videos filter.** One click. Live Photo clips and edit records (`.AAE`) travel with their photo and never clutter the Videos list.
 - **Grid grouped by day**, with **Select day** and **Select all shown**. No Shift+Click needed.
 - **Delete from iPhone after import**, off by default, next to the Import button where you can see it.
-- **Honest deletion.** A file is deleted from the phone only after its copy on the Mac is size-checked. Afterwards the app lists the phone again and names any file that is still there, with the reason.
-- **Survives interruptions.** Every step is written to a ledger. After a drop, a crash or a failed file, "Resume last import" continues where it stopped and never copies a file twice.
+- **Honest deletion.** A file is deleted from the phone only after its copy on the Mac is checked: a new copy by its size, a file that is already on the Mac byte for byte. Nothing is deleted if a different iPhone is connected. Afterwards the app lists the phone again and names any file that is still there, with the reason.
+- **Survives interruptions.** Every step is written to a ledger. After a drop, a crash or a failed file, "Resume last import" continues where it stopped and never saves a file twice. It keeps the original import's choices: the same files, the same delete setting, and it deletes only on the same iPhone.
 - **Light and dark**, following your Mac's setting, with an override in Settings.
 
 ![iPhone Import in light mode, demo data](docs/screenshots/demo-light.png)
@@ -73,9 +73,9 @@ swift test
 Each import writes one plain-text file to `~/Library/Application Support/iPhone Import/ledgers/`, one line per step:
 
 ```json
-{"file":"IMG_7119.MOV","step":"copied","bytes":930557725,"t":"2026-12-13T18:47:42Z"}
-{"file":"IMG_7119.MOV","step":"checked_on_mac","savedAs":"IMG_7119.MOV","t":"2026-12-13T18:47:42Z"}
-{"file":"IMG_7119.MOV","step":"gone_from_phone","t":"2026-12-13T18:47:42Z"}
+{"file":"IMG_0100.MOV","step":"copied","bytes":500000000,"t":"2026-01-01T10:00:00Z"}
+{"file":"IMG_0100.MOV","step":"checked_on_mac","savedAs":"IMG_0100.MOV","t":"2026-01-01T10:00:00Z"}
+{"file":"IMG_0100.MOV","step":"gone_from_phone","t":"2026-01-01T10:00:00Z"}
 ```
 
 Open it in any text editor to see exactly what happened to each file. Ledgers older than 30 days are deleted.
@@ -84,8 +84,12 @@ Open it in any text editor to see exactly what happened to each file. Ledgers ol
 
 - ImageCaptureCore error -9934 sometimes stops a copy of a large video, without a cable pull. Cause not known. The import stops safely, deletes nothing, and can be resumed.
 - An original whose edited version (`IMG_E1234`) stays on the phone is not deleted: the iPhone may remove both together. Import both to delete them.
-- File names repeat on real iPhones (14 repeated names on the test phone, run R1). Each file is tracked by its own id, and a second file with the same name is saved as `name (2).ext`.
+- File names repeat on real iPhones (14 repeated names on the test phone, run R1). Each file is tracked by its own id, and a second file with the same name but different bytes is saved as `name (2).ext`.
 - Not in version 1: sorting into date folders, merging Live Photos into one file, converting to JPEG.
+
+## Security
+
+The app was reviewed for security before publishing: threat model, two independent audits, a test that reproduces each finding, and a fix for each real one. See [docs/security/2026-12-14-review.md](docs/security/2026-12-14-review.md). The app is ad-hoc signed and not notarized, so build it from source as shown above.
 
 ## Design
 
