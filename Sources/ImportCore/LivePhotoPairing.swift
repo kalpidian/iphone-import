@@ -4,7 +4,7 @@ import Foundation
 let liveClipMaxSeconds = 4.0
 
 /// Turns the phone's file list into grid items, newest first.
-/// A Live Photo clip comes as a `.MOV` sidecar of its photo (measured, docs/evidence R1).
+/// A Live Photo clip comes as a `.MOV` sidecar of its photo (measured on a real iPhone).
 /// Fallback: a short movie with the same base name as a photo is that photo's clip.
 public func pairLivePhotos(_ files: [RawFile]) -> [DeviceItem] {
     // A clip pairs by name only when exactly one photo and exactly one short clip share the

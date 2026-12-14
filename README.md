@@ -21,9 +21,22 @@ Image Capture users report the same problems again and again: it freezes on larg
 
 ![iPhone Import in light mode, demo data](docs/screenshots/demo-light.png)
 
+## Install
+
+Needs macOS 14 or later, on an Apple Silicon Mac (Intel untested).
+
+1. Download **iPhone-Import-1.0.0.dmg** from the [latest release](https://github.com/kalpidian/iphone-import/releases/latest).
+2. Open the downloaded file and drag **iPhone Import** onto the **Applications** folder.
+3. Open iPhone Import from Applications. macOS warns that it cannot verify the app. Close the warning: click **Done** (macOS 15 and later) or **Cancel** (macOS 14). Do not click **Move to Trash**.
+4. Open **System Settings**, then **Privacy & Security**. Scroll down to **Security** and click **Open Anyway** next to iPhone Import.
+5. macOS asks once more. Click **Open Anyway** (or **Open**), then enter your password or use Touch ID.
+6. iPhone Import opens. From now on it opens normally.
+
+Why step 4: the app is free and its source is public, but it is not notarized by Apple, which costs USD 99 a year. macOS asks you to confirm it once.
+
 ## How it stays reliable
 
-Apple's ImageCaptureCore framework, which Image Capture also uses, sends signals that cannot be trusted. On the test iPhone it reported "Please unlock" (error -9943) on every connect while the phone was unlocked, then delivered all 2,358 files on the "failed" connection, and sent its "list complete" signal only once, during the failure (runs 1 to 3 and R1 in [docs/evidence](docs/evidence/2026-12-spike.md)).
+Apple's ImageCaptureCore framework, which Image Capture also uses, sends signals that cannot be trusted. On the test iPhone it reported "Please unlock" (error -9943) on every connect while the phone was unlocked, then delivered all 2,358 files on the "failed" connection, and sent its "list complete" signal only once, during the failure.
 
 So iPhone Import decides from evidence instead:
 
@@ -35,15 +48,15 @@ So iPhone Import decides from evidence instead:
 
 ## Measured on a real iPhone
 
-| What | Result | Run |
-|---|---|---|
-| Phone listed and ready | 2,358 files in 2.7 s | C1 |
-| Copy speed | 20 files, 46.6 MB, in 1.7 s (27.1 MB/s) | R2 |
-| Copied size matches the phone | 20 of 20 | R2 |
-| Large import | 300 items in 61.5 s, 0 failed | C6 |
-| Delete with verification | 12 of 12 files confirmed gone, 0 deleted without a verified copy | manual test #6 |
+| What | Result |
+|---|---|
+| Phone listed and ready | 2,358 files in 2.7 s |
+| Copy speed | 20 files, 46.6 MB, in 1.7 s (27.1 MB/s) |
+| Copied size matches the phone | 20 of 20 |
+| Large import | 300 items in 61.5 s, 0 failed |
+| Delete with verification | 12 of 12 files confirmed gone, 0 deleted without a verified copy |
 
-Runs are described in [docs/evidence/2026-12-spike.md](docs/evidence/2026-12-spike.md) and [docs/manual-test.md](docs/manual-test.md). One iPhone, one Mac: these are not benchmarks.
+One iPhone, one Mac: these are not benchmarks.
 
 ## Build and run
 
@@ -53,6 +66,8 @@ Needs macOS 14 or later and Xcode.
 ./scripts/bundle-app.sh
 open "build/iPhone Import.app"
 ```
+
+To make the installer (`build/iPhone-Import-<version>.dmg`), run `./scripts/make-dmg.sh`.
 
 Try it without an iPhone:
 
@@ -84,18 +99,12 @@ Open it in any text editor to see exactly what happened to each file. Ledgers ol
 
 - ImageCaptureCore error -9934 sometimes stops a copy of a large video, without a cable pull. Cause not known. The import stops safely, deletes nothing, and can be resumed.
 - An original whose edited version (`IMG_E1234`) stays on the phone is not deleted: the iPhone may remove both together. Import both to delete them.
-- File names repeat on real iPhones (14 repeated names on the test phone, run R1). Each file is tracked by its own id, and a second file with the same name but different bytes is saved as `name (2).ext`.
+- File names repeat on real iPhones (14 repeated names on the test phone). Each file is tracked by its own id, and a second file with the same name but different bytes is saved as `name (2).ext`.
 - Not in version 1: sorting into date folders, merging Live Photos into one file, converting to JPEG.
 
 ## Security
 
-The app was reviewed for security before publishing: threat model, two independent audits, a test that reproduces each finding, and a fix for each real one. See [docs/security/2026-12-14-review.md](docs/security/2026-12-14-review.md). The app is ad-hoc signed and not notarized, so build it from source as shown above.
-
-## Design
-
-- [Design document](docs/superpowers/specs/2026-12-13-iphone-import-design.md)
-- [Build plan](docs/superpowers/plans/2026-12-13-iphone-import-v1.md)
-- [Visual mockup](docs/design/ocean-light-dark-v4.html)
+The app was reviewed for security before publishing: threat model, two independent audits, a test that reproduces each finding, and a fix for each real one. See [docs/security/2026-12-14-review.md](docs/security/2026-12-14-review.md). The app is ad-hoc signed and not notarized, so macOS asks you to confirm it once (see [Install](#install)).
 
 ## Licence
 
