@@ -74,6 +74,13 @@ public final class Ledger: @unchecked Sendable {
         return m
     }
 
+    /// How many distinct files in this import reached the Mac, out of all its files.
+    public static func copiedCount(_ url: URL) throws -> (copied: Int, total: Int) {
+        let last = lastStep(in: try read(url))
+        let done: Set<LedgerStep> = [.checked_on_mac, .already_on_mac, .gone_from_phone]
+        return (last.values.filter { done.contains($0) }.count, last.count)
+    }
+
     /// Closes an unfinished import: one `dismissed` event for each file whose last step is open.
     public static func dismiss(_ url: URL, now: Date = Date()) throws {
         var last: [String: LedgerEvent] = [:]

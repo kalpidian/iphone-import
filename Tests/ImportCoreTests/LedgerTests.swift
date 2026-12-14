@@ -90,3 +90,14 @@ private func ev(_ file: String, _ step: LedgerStep, bytes: Int64? = nil) -> Ledg
     try Ledger.dismiss(l.url, now: now)
     #expect(Set(try Ledger.read(l.url).filter { $0.step == .dismissed }.compactMap(\.id)) == ["a", "b"])
 }
+
+@Test func copiedCountCountsDistinctFilesByLastStep() throws {
+    let l = Ledger(folder: tempFolder(), now: { now })
+    for e in [ev("IMG_1.JPG", .listed), ev("IMG_2.JPG", .listed), ev("IMG_3.JPG", .listed), ev("IMG_4.JPG", .listed),
+              ev("IMG_1.JPG", .checked_on_mac), ev("IMG_3.JPG", .already_on_mac), ev("IMG_4.JPG", .copy_failed)] {
+        try l.append(e)
+    }
+    let c = try Ledger.copiedCount(l.url)
+    #expect(c.copied == 2)
+    #expect(c.total == 4)
+}

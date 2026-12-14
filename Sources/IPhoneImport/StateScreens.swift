@@ -33,15 +33,26 @@ struct ResumeBanner: View {
     @AppStorage("deleteAfterImport") private var deleteAfter = false
     let ledger: URL
     var body: some View {
-        HStack {
-            Text("Your last import did not finish.")
+        let count = try? Ledger.copiedCount(ledger)
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 20))
+                .foregroundStyle(Ocean.accent)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Your last import did not finish").font(Type.ui(14, .bold))
+                if let count {
+                    Text("\(count.copied) of \(count.total) files were copied. Resume to copy the rest.")
+                        .foregroundStyle(Ocean.muted)
+                }
+            }
             Spacer()
             Button("Dismiss") { model.dismissUnfinished() }
-            Button("Resume last import") { model.startImport(deleteAfter: deleteAfter, resume: ledger) }
+            Button("Resume") { model.startImport(deleteAfter: deleteAfter, resume: ledger) }
                 .buttonStyle(OceanProminentButtonStyle())
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Ocean.paper2))
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Ocean.accentSoft))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Ocean.accent, lineWidth: 1.5))
     }
 }
 
