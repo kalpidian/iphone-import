@@ -174,36 +174,77 @@ public final class Importer: @unchecked Sendable {
     private enum CopyResult { case already(String), copied(String), failed(String) }
 
     private func copy(_ file: RawFile, progress: @escaping @Sendable (Int64) -> Void) async -> CopyResult {
-        let target: URL
-        switch destinationFor(file) {
-        case .exists(let name):
-            log(file, .already_on_mac, bytes: file.size, savedAs: name)
-            return .already(name)
-        case .free(let url):
-            target = url
-        }
-        let partial = target.appendingPathExtension("partial")
-        log(file, .copying)
-        do {
-            try await source.download(file, to: partial, progress: progress)
-            let size = (try fm.attributesOfItem(atPath: partial.path)[.size] as? Int64) ?? -1
-            guard size == file.size else {
-                try? fm.removeItem(at: partial)
-                let reason = "size on Mac \(size) does not match iPhone \(file.size)"
+        // A same-name, same-size file already on the Mac counts as "already there" only when its bytes
+        // equal the phone file's bytes. The phone file is downloaded once and compared; if it differs,
+        // the same download is saved under the next free name.
+        var partial: URL?
+        func discardPartial() { if let p = partial { try? fm.removeItem(at: p) } }
+        var n = 1
+        while true {
+            let (name, url) = candidate(file, n)
+            n += 1
+            let existing = try? fm.attributesOfItem(atPath: url.path)
+            if let existing {
+                guard (existing[.size] as? Int64) == file.size, !savedThisRun.contains(Self.nameKey(name)) else { continue }
+            }
+            if partial == nil {
+                let part = url.appendingPathExtension("partial")
+                partial = part
+                log(file, .copying)
+                do {
+                    try await source.download(file, to: part, progress: progress)
+                    let size = (try fm.attributesOfItem(atPath: part.path)[.size] as? Int64) ?? -1
+                    guard size == file.size else {
+                        discardPartial()
+                        let reason = "size on Mac \(size) does not match iPhone \(file.size)"
+                        log(file, .copy_failed, reason: reason)
+                        return .failed(reason)
+                    }
+                } catch {
+                    discardPartial()
+                    let reason = error.localizedDescription
+                    log(file, .copy_failed, reason: reason)
+                    return .failed(reason)
+                }
+            }
+            guard let part = partial else { continue }
+            if existing != nil {
+                guard Self.sameBytes(part, url) else { continue }
+                discardPartial()
+                log(file, .already_on_mac, bytes: file.size, savedAs: name)
+                return .already(name)
+            }
+            do {
+                try fm.moveItem(at: part, to: url)
+                savedThisRun.insert(Self.nameKey(name))
+                log(file, .copied, bytes: file.size)
+                log(file, .checked_on_mac, bytes: file.size, savedAs: name)
+                return .copied(name)
+            } catch {
+                discardPartial()
+                let reason = error.localizedDescription
                 log(file, .copy_failed, reason: reason)
                 return .failed(reason)
             }
-            try fm.moveItem(at: partial, to: target)
-            savedThisRun.insert(target.lastPathComponent)
-            log(file, .copied, bytes: size)
-            log(file, .checked_on_mac, bytes: size, savedAs: target.lastPathComponent)
-            return .copied(target.lastPathComponent)
-        } catch {
-            try? fm.removeItem(at: partial)
-            let reason = error.localizedDescription
-            log(file, .copy_failed, reason: reason)
-            return .failed(reason)
         }
+    }
+
+    /// The Mac volume treats names as equal when they differ only by case or Unicode normalization.
+    private static func nameKey(_ name: String) -> String { name.precomposedStringWithCanonicalMapping.lowercased() }
+
+    /// True when both files have exactly the same bytes.
+    private static func sameBytes(_ a: URL, _ b: URL) -> Bool {
+        guard let fa = try? FileHandle(forReadingFrom: a), let fb = try? FileHandle(forReadingFrom: b) else { return false }
+        defer { try? fa.close(); try? fb.close() }
+        do {
+            while true {
+                // read(upToCount:) returns nil at end of file.
+                let da = try fa.read(upToCount: 1 << 20) ?? Data()
+                let db = try fb.read(upToCount: 1 << 20) ?? Data()
+                if da != db { return false }
+                if da.isEmpty { return true }
+            }
+        } catch { return false }
     }
 
     /// iPhone names an edited render IMG_E1234 next to IMG_1234. Returns the edited base name, or nil.
@@ -222,8 +263,6 @@ public final class Importer: @unchecked Sendable {
         return String(base[...u]) + String(rest.dropFirst())
     }
 
-    private enum Destination { case exists(String), free(URL) }
-
     /// A device file name that is safe as one file name in the destination folder.
     /// Keeps the last path component, replaces "/", ":" and NUL with "_", strips leading dots,
     /// caps at 255 UTF-8 bytes. An empty result becomes "unnamed".
@@ -238,19 +277,12 @@ public final class Importer: @unchecked Sendable {
         return name.isEmpty ? "unnamed" : name
     }
 
-    /// Same name and size, from before this run: already on the Mac.
-    /// Same name with another size, or saved earlier in this run by another file: "name (2).ext", ...
-    private func destinationFor(_ file: RawFile) -> Destination {
+    /// The n-th name to try in the destination folder: "name.ext", "name (2).ext", ...
+    private func candidate(_ file: RawFile, _ n: Int) -> (String, URL) {
         let safe = Self.safeFileName(file.name)
         let base = (safe as NSString).deletingPathExtension
         let ext = (safe as NSString).pathExtension
-        var n = 1
-        while true {
-            let name = n == 1 ? safe : "\(base) (\(n))" + (ext.isEmpty ? "" : ".\(ext)")
-            let url = destination.appendingPathComponent(name)
-            guard let attrs = try? fm.attributesOfItem(atPath: url.path) else { return .free(url) }
-            if (attrs[.size] as? Int64) == file.size, !savedThisRun.contains(name) { return .exists(name) }
-            n += 1
-        }
+        let name = n == 1 ? safe : "\(base) (\(n))" + (ext.isEmpty ? "" : ".\(ext)")
+        return (name, destination.appendingPathComponent(name))
     }
 }

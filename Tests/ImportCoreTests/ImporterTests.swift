@@ -21,8 +21,10 @@ import Testing
     try Data(count: 10).write(to: r.dest.appendingPathComponent("IMG_1.JPG"))
     let rep = await r.importer.run(r.items, deleteAfter: false)
     #expect(rep.skipped == 1)
-    #expect(r.phone.downloads.isEmpty)
+    // A2=B3: the phone file is downloaded once to be compared byte for byte; identical bytes count as already on the Mac.
+    #expect(r.phone.downloads == ["IMG_1.JPG"])
     #expect(r.steps("IMG_1.JPG").last == .already_on_mac)
+    #expect(!FileManager.default.fileExists(atPath: r.dest.appendingPathComponent("IMG_1.JPG.partial").path))
 }
 
 @Test func sameNameDifferentSizeGetsSuffix() async throws {
@@ -88,7 +90,8 @@ import Testing
     _ = await r.importer.run(r.items, deleteAfter: false)
     #expect(r.phone.downloads == ["IMG_1.JPG", "IMG_2.JPG"])
     _ = await r.importer.resume(from: r.ledger.url, items: r.items, deleteAfter: false)
-    #expect(r.phone.downloads == ["IMG_1.JPG", "IMG_2.JPG", "IMG_2.JPG"])
+    // A2=B3: IMG_1 is downloaded again so its bytes can be compared with the copy on the Mac.
+    #expect(r.phone.downloads == ["IMG_1.JPG", "IMG_2.JPG", "IMG_1.JPG", "IMG_2.JPG"])
 }
 
 @Test func deleteOffNeverCallsDelete() async {
