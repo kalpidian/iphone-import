@@ -1,6 +1,6 @@
 // Draws the iPhone Import app icon and writes it as an .icns file.
 // Usage: swift scripts/make-icon.swift Resources/AppIcon.icns
-// Concept A (docs/superpowers/specs/2026-12-14-install-dmg-design.md): a phone outline with an arrow leaving its
+// A phone outline with an arrow leaving its
 // bottom, on the macOS rounded square. Colours are the app's Ocean tokens (Sources/IPhoneImport/Theme.swift).
 import Foundation
 import CoreGraphics

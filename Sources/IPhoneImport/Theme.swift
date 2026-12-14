@@ -1,8 +1,8 @@
 import SwiftUI
 import AppKit
 
-/// Ocean theme, light and dark, converted from the Hallmark mockup's OKLCH tokens
-/// (docs/design/ocean-light-dark-v4.html). accentDeep in dark is the mockup's focus colour.
+/// Ocean theme, light and dark, converted from the design mockup's OKLCH tokens.
+/// accentDeep in dark is the mockup's focus colour.
 enum Ocean {
     static let paper = dynamic(light: (0.899, 0.942, 0.974), dark: (0.022, 0.057, 0.082))
     static let paper2 = dynamic(light: (0.843, 0.907, 0.954), dark: (0.039, 0.088, 0.122))
