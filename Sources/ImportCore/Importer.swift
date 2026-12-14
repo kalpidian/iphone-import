@@ -214,10 +214,13 @@ public final class Importer: @unchecked Sendable {
     /// Keeps the last path component, replaces "/", ":" and NUL with "_", strips leading dots,
     /// caps at 255 UTF-8 bytes. An empty result becomes "unnamed".
     static func safeFileName(_ deviceName: String) -> String {
-        var name = String(deviceName.split(separator: "/", omittingEmptySubsequences: false).last ?? "")
-        name = String(name.map { $0 == "/" || $0 == ":" || $0 == "\0" ? "_" : $0 })
-        name = String(name.drop { $0 == "." })
-        while name.utf8.count > 255 { name.removeLast() }
+        // Work on unicode scalars: a separator followed by a combining mark is one Character, not "/".
+        var scalars = Array(deviceName.unicodeScalars)
+        if let slash = scalars.lastIndex(of: "/") { scalars = Array(scalars[(slash + 1)...]) }
+        scalars = scalars.map { $0 == ":" || $0 == "\0" ? "_" : $0 }
+        while scalars.first == "." { scalars.removeFirst() }
+        var name = String(String.UnicodeScalarView(scalars))
+        while name.utf8.count > 255 { name.unicodeScalars.removeLast() }
         return name.isEmpty ? "unnamed" : name
     }
 

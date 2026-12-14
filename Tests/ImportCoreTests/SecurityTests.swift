@@ -63,6 +63,17 @@ private func importer(_ phone: DeviceSource, _ dest: URL) -> Importer {
         #expect(rep.saved.allSatisfy { !$0.contains("/") })
     }
 
+    // A1 round 1. A slash or colon followed by a combining mark is one Swift Character; the bytes must still go.
+    @Test func safeFileNameRemovesSeparatorsBeforeCombiningMarks() async {
+        for name in ["a/\u{0301}b.JPG", "a:\u{0301}b.JPG", "a\u{0}\u{0301}b.JPG"] {
+            let safe = Importer.safeFileName(name)
+            #expect(!safe.utf8.contains(0x2F) && !safe.utf8.contains(0x3A) && !safe.utf8.contains(0), "\(name.debugDescription) -> \(safe.debugDescription)")
+        }
+        let r = Rig([jpg("a/\u{0301}b", size: 10)])
+        let rep = await r.importer.run(r.items, deleteAfter: false)
+        #expect(rep.saved.allSatisfy { !$0.utf8.contains(0x2F) })
+    }
+
     // B2. The fake phone is scripted to remove the original with its edited version (not measured on a real phone).
     @Test func deletingAnEditedVersionKeepsItsUncopiedOriginal() async {
         let r = Rig([jpg("IMG_1", size: 10), jpg("IMG_E1", size: 10, created: day0.addingTimeInterval(-60))])
