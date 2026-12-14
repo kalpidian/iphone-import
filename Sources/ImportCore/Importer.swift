@@ -188,7 +188,7 @@ public final class Importer: @unchecked Sendable {
                 guard (existing[.size] as? Int64) == file.size, !savedThisRun.contains(Self.nameKey(name)) else { continue }
             }
             if partial == nil {
-                let part = url.appendingPathExtension("partial")
+                let part = freePartial(for: url)
                 partial = part
                 log(file, .copying)
                 do {
@@ -227,6 +227,19 @@ public final class Importer: @unchecked Sendable {
                 return .failed(reason)
             }
         }
+    }
+
+    /// A ".partial" name that nothing uses yet. A file or link already there may belong to the person,
+    /// so it is never written to or removed; the next free numbered name is used instead.
+    /// attributesOfItem does not follow links, so a link (even a broken one) counts as taken.
+    private func freePartial(for url: URL) -> URL {
+        var part = url.appendingPathExtension("partial")
+        var k = 2
+        while (try? fm.attributesOfItem(atPath: part.path)) != nil {
+            part = url.appendingPathExtension("partial\(k)")
+            k += 1
+        }
+        return part
     }
 
     /// The Mac volume treats names as equal when they differ only by case or Unicode normalization.
