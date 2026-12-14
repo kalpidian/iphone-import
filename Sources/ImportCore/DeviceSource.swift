@@ -12,6 +12,9 @@ public enum DeviceEvent: Sendable, Equatable {
 public protocol DeviceSource: AnyObject, Sendable {
     var events: AsyncStream<DeviceEvent> { get }
     func openSession() async
+    /// A stable id of the connected iPhone, or nil when it is not known. The delete step deletes nothing when this
+    /// differs from the id at import start, or is nil.
+    func deviceIdentity() async -> String?
     /// nil when the phone is not reachable.
     func list() async -> [RawFile]?
     /// `progress` receives bytes received so far for this file, while it copies.

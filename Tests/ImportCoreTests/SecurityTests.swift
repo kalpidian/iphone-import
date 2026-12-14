@@ -20,6 +20,8 @@ private final class ContentPhone: DeviceSource, @unchecked Sendable {
 
     let events = AsyncStream<DeviceEvent> { _ in }
     func openSession() async {}
+    var identity: String? = "phone-A"
+    func deviceIdentity() async -> String? { identity }
     func list() async -> [RawFile]? {
         let hook = beforeFirstList; beforeFirstList = nil; hook?()
         return files
@@ -123,7 +125,7 @@ private func importer(_ phone: DeviceSource, _ dest: URL) -> Importer {
                                created: day0.addingTimeInterval(-3600), duration: nil, sidecars: [])
         let phone = ContentPhone([(a, Data(repeating: 0x11, count: 10))])
         let items = pairLivePhotos(phone.files)
-        phone.beforeFirstList = { [unowned phone] in phone.files = [onPhoneB] }
+        phone.beforeFirstList = { [unowned phone] in phone.files = [onPhoneB]; phone.identity = "phone-B" }
         _ = await importer(phone, tempFolder("dest")).run(items, deleteAfter: true)
         let phoneBPhotoKept = phone.files.contains { $0.size == 20 }
         #expect(phoneBPhotoKept)

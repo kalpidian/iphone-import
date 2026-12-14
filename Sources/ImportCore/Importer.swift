@@ -70,6 +70,7 @@ public final class Importer: @unchecked Sendable {
         savedThisRun = []
         ledgerBroken = false
         var report = ImportReport()
+        let startIdentity = deleteAfter ? await source.deviceIdentity() : nil
         var verified: [RawFile] = []
         var stopped = false
         var prog = ImportProgress(filesDone: 0, filesTotal: items.reduce(0) { $0 + $1.files.count },
@@ -141,6 +142,14 @@ public final class Importer: @unchecked Sendable {
             }
         }
         guard !toDelete.isEmpty else { return report }
+
+        // The file ids belong to the phone at import start. Delete nothing on another or unidentified phone.
+        let nowIdentity = await source.deviceIdentity()
+        if startIdentity == nil || nowIdentity == nil || nowIdentity != startIdentity {
+            let reason = (startIdentity == nil || nowIdentity == nil) ? "could not identify the iPhone" : "a different iPhone is connected"
+            for f in toDelete { report.notDeleted[f.name] = reason; log(f, .delete_failed, reason: reason) }
+            return report
+        }
 
         for f in toDelete { log(f, .delete_requested) }
         let failures = await source.delete(toDelete)

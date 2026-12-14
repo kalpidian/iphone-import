@@ -19,6 +19,8 @@ final class FakeDeviceSource: DeviceSource, @unchecked Sendable {
 
     let events = AsyncStream<DeviceEvent> { _ in }
     func openSession() async {}
+    var identity: String? = "phone-A"
+    func deviceIdentity() async -> String? { identity }
     func list() async -> [RawFile]? { (relistUnavailable && deleteCalls > 0) ? nil : files }
 
     func download(_ file: RawFile, to url: URL, progress: @escaping @Sendable (Int64) -> Void) async throws {

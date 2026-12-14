@@ -29,6 +29,11 @@ public final class ImageCaptureSource: NSObject, DeviceSource, ICDeviceBrowserDe
         await MainActor.run { camera?.requestOpenSession() }
     }
 
+    /// ImageCaptureCore's persistent id of the connected camera. nil when no phone is connected or it gives none.
+    public func deviceIdentity() async -> String? {
+        await MainActor.run { camera?.persistentIDString }
+    }
+
     public func list() async -> [RawFile]? {
         await MainActor.run {
             guard camera != nil else { return nil }
