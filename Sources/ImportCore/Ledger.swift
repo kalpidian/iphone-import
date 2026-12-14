@@ -98,16 +98,19 @@ public final class Ledger: @unchecked Sendable {
     }
 
     public static func unfinished(in folder: URL) throws -> [URL] {
+        // A ledger that cannot be read is skipped, so it cannot hide the others. It is never treated as finished.
         try ledgers(in: folder).filter { url in
-            try lastStep(in: read(url)).values.contains { $0.isOpen }
+            guard let events = try? read(url) else { return false }
+            return lastStep(in: events).values.contains { $0.isOpen }
         }
     }
 
     public static func deleteOlderThan(days: Int, in folder: URL, now: Date) throws {
         let cutoff = now.addingTimeInterval(-Double(days) * 86400)
         for url in try ledgers(in: folder) {
-            let modified = try url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate ?? now
-            if modified < cutoff { try FileManager.default.removeItem(at: url) }
+            // A ledger whose date cannot be read is kept, and so is one that cannot be removed. The rest are still checked.
+            guard let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate else { continue }
+            if modified < cutoff { try? FileManager.default.removeItem(at: url) }
         }
     }
 
