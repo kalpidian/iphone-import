@@ -38,6 +38,16 @@ import Testing
         #expect(!events.contains { $0.id == "b" })
     }
 
+    @Test func resumeOnADifferentIPhoneDeletesNothing() async {
+        let r = Rig([jpg("IMG_1", size: 10), jpg("IMG_2", size: 10, created: day0.addingTimeInterval(-60))])
+        r.phone.failOnce = ["IMG_2.JPG"]
+        _ = await r.importer.run(r.items, deleteAfter: true)
+        r.phone.identity = "phone-B"   // same file ids, other phone
+        let rep = await r.importer.resume(from: r.ledger.url, items: r.items)
+        #expect(r.phone.deleteCalls == 0)
+        #expect(rep.notDeleted["IMG_1.JPG"] == "a different iPhone is connected")
+    }
+
     @Test func resumeWithDeleteNotAllowedNeverDeletes() async {
         let r = Rig([jpg("IMG_1", size: 10), jpg("IMG_2", size: 10, created: day0.addingTimeInterval(-60))])
         r.phone.failOnce = ["IMG_2.JPG"]

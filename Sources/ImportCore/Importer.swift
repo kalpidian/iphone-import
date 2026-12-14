@@ -54,14 +54,16 @@ public final class Importer: @unchecked Sendable {
     /// Continues an interrupted import in the same ledger. Files already verified are not copied again.
     /// A3=B4: only the items the ledger names (by file id) are taken from `items`, and phone files are deleted only
     /// when the original import chose to delete (a ledger without that choice never deletes). `allowDelete: false`
-    /// never deletes.
+    /// never deletes. Deleting also needs the iPhone the original import recorded to be the one connected.
     public func resume(from ledgerURL: URL, items: [DeviceItem], allowDelete: Bool = true) async -> ImportReport {
         ledger = Ledger(existing: ledgerURL)
         let events = (try? Ledger.read(ledgerURL)) ?? []
         let listed = events.filter { $0.step == .listed }
         let chosenDelete = !listed.isEmpty && listed.allSatisfy { $0.deleteAfter == true }
+        let devices = Set(listed.map(\.device))
+        let originalDevice = devices.count == 1 ? devices.first! : nil   // nil (unknown) never matches a phone
         return await importItems(Self.itemsToResume(events, in: items), deleteAfter: allowDelete && chosenDelete,
-                                 done: Ledger.lastStep(in: events))
+                                 done: Ledger.lastStep(in: events), originalIdentity: .some(originalDevice))
     }
 
     /// The items of `items` that the unfinished import in `ledgerURL` was started with.
@@ -75,25 +77,30 @@ public final class Importer: @unchecked Sendable {
     }
 
     private func log(_ file: RawFile, _ step: LedgerStep, bytes: Int64? = nil, reason: String? = nil, savedAs: String? = nil,
-                     deleteAfter: Bool? = nil) {
+                     deleteAfter: Bool? = nil, device: String? = nil) {
         do {
             try ledger.append(LedgerEvent(t: Date(), file: file.name, step: step, bytes: bytes, reason: reason, savedAs: savedAs,
-                                          id: file.id == file.name ? nil : file.id, deleteAfter: deleteAfter))
+                                          id: file.id == file.name ? nil : file.id, deleteAfter: deleteAfter, device: device))
         } catch { ledgerBroken = true }
     }
 
-    private func importItems(_ items: [DeviceItem], deleteAfter: Bool, done: [String: LedgerStep]) async -> ImportReport {
+    /// `originalIdentity` is set on resume: the iPhone the original import recorded, which the delete step must see.
+    private func importItems(_ items: [DeviceItem], deleteAfter: Bool, done: [String: LedgerStep],
+                             originalIdentity: String?? = nil) async -> ImportReport {
         resetCancel()
         savedThisRun = []
         ledgerBroken = false
         var report = ImportReport()
-        let startIdentity = deleteAfter ? await source.deviceIdentity() : nil
+        var startIdentity: String? = nil
+        if deleteAfter {
+            if let originalIdentity { startIdentity = originalIdentity } else { startIdentity = await source.deviceIdentity() }
+        }
         var verified: [RawFile] = []
         var stopped = false
         var prog = ImportProgress(filesDone: 0, filesTotal: items.reduce(0) { $0 + $1.files.count },
                                   bytesDone: 0, bytesTotal: items.reduce(0) { $0.addingProgressBytes($1.totalBytes) }, currentFile: nil)
         onProgress?(prog)
-        for f in items.flatMap(\.files) where done[f.id] == nil { log(f, .listed, deleteAfter: deleteAfter) }
+        for f in items.flatMap(\.files) where done[f.id] == nil { log(f, .listed, deleteAfter: deleteAfter, device: startIdentity) }
 
         itemLoop: for item in items {
             var newlyCopied = false, allAlready = true
