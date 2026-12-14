@@ -64,7 +64,13 @@ import ImportCore
         let ledgerFolder = Self.isDemo ? destination.appendingPathComponent(".ledgers") : Ledger.defaultFolder
         let ledger = resume.map { Ledger(existing: $0) } ?? Ledger(folder: ledgerFolder)
         let imp = Importer(source: source, destination: destination, ledger: ledger)
-        imp.onProgress = { [weak self] p in Task { @MainActor in self?.progress = p } }
+        imp.onProgress = { [weak self] p in
+            Task { @MainActor in
+                // Updates hop to the main actor in separate Tasks and can arrive out of order. Never step back.
+                guard let self, p.filesDone >= self.progress.filesDone, p.bytesDone >= self.progress.bytesDone else { return }
+                self.progress = p
+            }
+        }
         importer = imp; importing = true; report = nil
         progress = ImportProgress(filesDone: 0, filesTotal: items.reduce(0) { $0 + $1.files.count },
                                   bytesDone: 0, bytesTotal: items.reduce(0) { $0 + $1.totalBytes }, currentFile: nil)

@@ -38,7 +38,7 @@ struct ResumeBanner: View {
             Spacer()
             Button("Dismiss") { model.dismissUnfinished() }
             Button("Resume last import") { model.startImport(deleteAfter: deleteAfter, resume: ledger) }
-                .buttonStyle(.borderedProminent).tint(Ocean.accent)
+                .buttonStyle(OceanProminentButtonStyle())
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 16).fill(Ocean.paper2))
@@ -97,7 +97,7 @@ struct FinishedScreen: View {
                     else { NSWorkspace.shared.activateFileViewerSelecting(urls) }
                 }
                 Button("Done") { model.report = nil; model.unfinishedLedger = (try? Ledger.unfinished(in: Ledger.defaultFolder))?.last }
-                    .buttonStyle(.borderedProminent).tint(Ocean.accent)
+                    .buttonStyle(OceanProminentButtonStyle())
             }
             .padding(.top, 6)
         }

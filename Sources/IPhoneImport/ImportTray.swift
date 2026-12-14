@@ -16,7 +16,8 @@ struct ImportTray: View {
             HStack(spacing: 6) {
                 Text("Save to").foregroundStyle(Ocean.muted)
                 Button(model.destination.lastPathComponent) { chooseFolder() }
-                    .help(model.destination.path)
+                    .disabled(AppModel.isDemo)
+                    .help(AppModel.isDemo ? "Demo mode saves to a temporary folder" : model.destination.path)
             }
             Toggle("Delete from iPhone after import", isOn: $deleteAfter)
                 .toggleStyle(.checkbox)
@@ -25,9 +26,7 @@ struct ImportTray: View {
             Button(n > 0 ? "Import \(n.formatted())" : "Import") {
                 model.startImport(deleteAfter: deleteAfter)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Ocean.accent)
-            .controlSize(.large)
+            .buttonStyle(OceanProminentButtonStyle(large: true))
             .disabled(n == 0 || model.importing)
         }
         .font(Type.ui(13))

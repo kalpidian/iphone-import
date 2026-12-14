@@ -39,3 +39,19 @@ enum Type {
         .custom("Helvetica Neue", size: size).weight(weight)
     }
 }
+
+/// Ocean accent button that stays blue when the window is not in focus
+/// (`.borderedProminent` turns grey there). Muted when disabled.
+struct OceanProminentButtonStyle: ButtonStyle {
+    var large = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Type.ui(large ? 14 : 13, .semibold))
+            .foregroundStyle(isEnabled ? Ocean.accentInk : Ocean.muted)
+            .padding(.horizontal, large ? 16 : 12).padding(.vertical, large ? 8 : 5)
+            .background(RoundedRectangle(cornerRadius: 8).fill(isEnabled ? Ocean.accent : Ocean.rule))
+            .opacity(configuration.isPressed ? 0.8 : 1)
+    }
+}
