@@ -125,10 +125,15 @@ public final class Importer: @unchecked Sendable {
         let verifiedIDs = Set(verified.map(\.id))
         var toDelete = verified
         for item in items where item.files.allSatisfy({ verifiedIDs.contains($0.id) }) {
-            guard let edited = editedName(of: item.primary.name) else { continue }
-            let left = beforeAll.first { ($0.name as NSString).deletingPathExtension == edited && !verifiedIDs.contains($0.id) }
-            if let left {
-                let reason = "edited version \(left.name) is not in this import"
+            var reason: String?
+            if let edited = editedName(of: item.primary.name),
+               let left = beforeAll.first(where: { ($0.name as NSString).deletingPathExtension == edited && !verifiedIDs.contains($0.id) }) {
+                reason = "edited version \(left.name) is not in this import"
+            } else if let original = originalName(of: item.primary.name),
+                      let left = beforeAll.first(where: { ($0.name as NSString).deletingPathExtension == original && !verifiedIDs.contains($0.id) }) {
+                reason = "original \(left.name) is not in this import"
+            }
+            if let reason {
                 let ids = Set(item.files.map(\.id))
                 toDelete.removeAll { ids.contains($0.id) }
                 report.notDeleted[item.primary.name] = reason
@@ -206,6 +211,15 @@ public final class Importer: @unchecked Sendable {
         let base = (name as NSString).deletingPathExtension
         guard let u = base.firstIndex(of: "_"), !base[base.index(after: u)...].hasPrefix("E") else { return nil }
         return String(base[...u]) + "E" + String(base[base.index(after: u)...])
+    }
+
+    /// The reverse of editedName: IMG_E1234 returns IMG_1234, or nil when the name is not an edited render.
+    private func originalName(of name: String) -> String? {
+        let base = (name as NSString).deletingPathExtension
+        guard let u = base.firstIndex(of: "_") else { return nil }
+        let rest = base[base.index(after: u)...]
+        guard rest.hasPrefix("E"), rest.count > 1 else { return nil }
+        return String(base[...u]) + String(rest.dropFirst())
     }
 
     private enum Destination { case exists(String), free(URL) }
