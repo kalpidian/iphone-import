@@ -78,4 +78,10 @@ import ImportCore
     }
 
     func cancelImport() { importer?.cancel() }
+
+    /// Closes the offered unfinished import, then offers the next one, if any.
+    func dismissUnfinished() {
+        if let unfinishedLedger { try? Ledger.dismiss(unfinishedLedger) }
+        unfinishedLedger = (try? Ledger.unfinished(in: Ledger.defaultFolder))?.last
+    }
 }

@@ -36,6 +36,7 @@ struct ResumeBanner: View {
         HStack {
             Text("Your last import did not finish.")
             Spacer()
+            Button("Dismiss") { model.dismissUnfinished() }
             Button("Resume last import") { model.startImport(deleteAfter: deleteAfter, resume: ledger) }
                 .buttonStyle(.borderedProminent).tint(Ocean.accent)
         }

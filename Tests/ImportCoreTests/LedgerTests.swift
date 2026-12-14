@@ -70,3 +70,23 @@ private func ev(_ file: String, _ step: LedgerStep, bytes: Int64? = nil) -> Ledg
     let h = try FileHandle(forWritingTo: l.url); try h.seekToEnd(); try h.write(contentsOf: Data("{\"t\":\"20".utf8)); try h.close()
     #expect(try Ledger.read(l.url).count == 1)
 }
+
+@Test func dismissedLedgerIsNotUnfinished() throws {
+    let folder = tempFolder()
+    let l = Ledger(folder: folder, now: { now })
+    try l.append(ev("IMG_1.JPG", .listed))
+    try l.append(ev("IMG_2.JPG", .checked_on_mac))
+    try Ledger.dismiss(l.url, now: now)
+    #expect(try Ledger.unfinished(in: folder).isEmpty)
+    let events = try Ledger.read(l.url)
+    #expect(events.filter { $0.step == .dismissed }.map(\.file) == ["IMG_1.JPG"])
+}
+
+@Test func dismissMarksEveryOpenFileById() throws {
+    let folder = tempFolder()
+    let l = Ledger(folder: folder, now: { now })
+    try l.append(LedgerEvent(t: now, file: "IMG_1.JPG", step: .listed, id: "a"))
+    try l.append(LedgerEvent(t: now, file: "IMG_1.JPG", step: .copying, id: "b"))
+    try Ledger.dismiss(l.url, now: now)
+    #expect(Set(try Ledger.read(l.url).filter { $0.step == .dismissed }.compactMap(\.id)) == ["a", "b"])
+}

@@ -3,6 +3,7 @@ import Foundation
 public enum LedgerStep: String, Codable, Sendable {
     case listed, copying, copied, checked_on_mac, already_on_mac, delete_requested, gone_from_phone
     case copy_failed, delete_failed
+    case dismissed      // the person closed an import that could not finish
 
     /// A file whose last step is one of these still has work to do. A failed copy is retried on resume.
     var isOpen: Bool { [.listed, .copying, .copied, .copy_failed, .delete_requested].contains(self) }
@@ -71,6 +72,22 @@ public final class Ledger: @unchecked Sendable {
         var m: [String: LedgerStep] = [:]
         for e in events { m[e.id ?? e.file] = e.step }
         return m
+    }
+
+    /// Closes an unfinished import: one `dismissed` event for each file whose last step is open.
+    public static func dismiss(_ url: URL, now: Date = Date()) throws {
+        var last: [String: LedgerEvent] = [:]
+        var order: [String] = []
+        for e in try read(url) {
+            let key = e.id ?? e.file
+            if last[key] == nil { order.append(key) }
+            last[key] = e
+        }
+        let ledger = Ledger(existing: url)
+        for key in order where last[key]!.step.isOpen {
+            let e = last[key]!
+            try ledger.append(LedgerEvent(t: now, file: e.file, step: .dismissed, id: e.id))
+        }
     }
 
     public static func unfinished(in folder: URL) throws -> [URL] {
