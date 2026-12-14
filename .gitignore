@@ -4,3 +4,6 @@ spikes/out/
 build/
 .superpowers/
 .DS_Store
+CLAUDE.md
+.codegraph/
+graphify-out/
