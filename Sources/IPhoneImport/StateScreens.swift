@@ -96,7 +96,7 @@ struct FinishedScreen: View {
                     if urls.isEmpty { NSWorkspace.shared.open(model.destination) }
                     else { NSWorkspace.shared.activateFileViewerSelecting(urls) }
                 }
-                Button("Done") { model.report = nil; model.unfinishedLedger = (try? Ledger.unfinished(in: Ledger.defaultFolder))?.last }
+                Button("Done") { model.report = nil; model.offerNextUnfinished() }
                     .buttonStyle(OceanProminentButtonStyle())
             }
             .padding(.top, 6)

@@ -36,10 +36,8 @@ import ImportCore
     func start() {
         guard !started else { return }
         started = true
-        if !Self.isDemo {
-            try? Ledger.deleteOlderThan(days: 30, in: Ledger.defaultFolder, now: Date())
-            unfinishedLedger = (try? Ledger.unfinished(in: Ledger.defaultFolder))?.last
-        }
+        if !Self.isDemo { try? Ledger.deleteOlderThan(days: 30, in: Ledger.defaultFolder, now: Date()) }
+        offerNextUnfinished()
         session.start()
         demoSource?.start()
         realSource?.start()
@@ -61,7 +59,6 @@ import ImportCore
         }
         guard !items.isEmpty, !importing else { return }
         try? FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
-        let ledgerFolder = Self.isDemo ? destination.appendingPathComponent(".ledgers") : Ledger.defaultFolder
         let ledger = resume.map { Ledger(existing: $0) } ?? Ledger(folder: ledgerFolder)
         let imp = Importer(source: source, destination: destination, ledger: ledger)
         imp.onProgress = { [weak self] p in
@@ -88,6 +85,13 @@ import ImportCore
     /// Closes the offered unfinished import, then offers the next one, if any.
     func dismissUnfinished() {
         if let unfinishedLedger { try? Ledger.dismiss(unfinishedLedger) }
-        unfinishedLedger = (try? Ledger.unfinished(in: Ledger.defaultFolder))?.last
+        offerNextUnfinished()
+    }
+
+    /// Demo mode keeps its ledgers apart, so it never offers, resumes or dismisses a real import.
+    var ledgerFolder: URL { Self.isDemo ? destination.appendingPathComponent(".ledgers") : Ledger.defaultFolder }
+
+    func offerNextUnfinished() {
+        unfinishedLedger = (try? Ledger.unfinished(in: ledgerFolder))?.last
     }
 }
