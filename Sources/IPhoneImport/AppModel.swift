@@ -70,7 +70,7 @@ import ImportCore
         }
         importer = imp; importing = true; report = nil
         progress = ImportProgress(filesDone: 0, filesTotal: items.reduce(0) { $0 + $1.files.count },
-                                  bytesDone: 0, bytesTotal: items.reduce(0) { $0 + $1.totalBytes }, currentFile: nil)
+                                  bytesDone: 0, bytesTotal: items.reduce(0) { $0.addingProgressBytes($1.totalBytes) }, currentFile: nil)
         Task {
             let r = if let resume { await imp.resume(from: resume, items: items, deleteAfter: deleteAfter) }
                     else { await imp.run(items, deleteAfter: deleteAfter) }

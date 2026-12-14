@@ -63,7 +63,7 @@ public final class ImageCaptureSource: NSObject, DeviceSource, ICDeviceBrowserDe
                     once.fail(SourceError("the iPhone refused to send \(file.name)")); return
                 }
                 let size = file.size
-                watch.keep(p.observe(\.fractionCompleted) { pr, _ in progress(Int64(pr.fractionCompleted * Double(size))) })
+                watch.keep(p.observe(\.fractionCompleted) { pr, _ in progress(Int64.progressBytes(fraction: pr.fractionCompleted, of: size)) })
             }
         }
     }

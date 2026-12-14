@@ -73,7 +73,7 @@ public final class Importer: @unchecked Sendable {
         var verified: [RawFile] = []
         var stopped = false
         var prog = ImportProgress(filesDone: 0, filesTotal: items.reduce(0) { $0 + $1.files.count },
-                                  bytesDone: 0, bytesTotal: items.reduce(0) { $0 + $1.totalBytes }, currentFile: nil)
+                                  bytesDone: 0, bytesTotal: items.reduce(0) { $0.addingProgressBytes($1.totalBytes) }, currentFile: nil)
         onProgress?(prog)
         for f in items.flatMap(\.files) where done[f.id] == nil { log(f, .listed) }
 
@@ -83,7 +83,7 @@ public final class Importer: @unchecked Sendable {
                 if isCancelled { report.cancelled = true; stopped = true; break itemLoop }
                 prog.currentFile = file.name
                 let bytesBefore = prog.bytesDone
-                defer { prog.filesDone += 1; prog.bytesDone = bytesBefore + file.size; onProgress?(prog) }
+                defer { prog.filesDone += 1; prog.bytesDone = bytesBefore.addingProgressBytes(file.size); onProgress?(prog) }
                 let snapshot = prog
                 switch done[file.id] {
                 case .gone_from_phone?:
@@ -93,7 +93,7 @@ public final class Importer: @unchecked Sendable {
                 default: break
                 }
                 switch await copy(file, progress: { [onProgress] got in
-                    var p = snapshot; p.bytesDone = bytesBefore + got; onProgress?(p)
+                    var p = snapshot; p.bytesDone = bytesBefore.addingProgressBytes(got); onProgress?(p)
                 }) {
                 case .already(let name):
                     verified.append(file); report.saved.append(name)
