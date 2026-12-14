@@ -27,9 +27,10 @@ Needs macOS 14 or later, on an Apple Silicon or Intel Mac.
 
 1. Download **iPhone-Import-1.0.0.dmg** from the [latest release](https://github.com/kalpidian/iphone-import/releases/latest).
 2. Open the downloaded file and drag **iPhone Import** onto the **Applications** folder.
-3. Open iPhone Import from Applications. macOS says it cannot verify the app. Click **Done**.
-4. Open **System Settings**, then **Privacy & Security**. Scroll down to **Security** and click **Open Anyway** next to iPhone Import. Confirm with your password or Touch ID.
-5. iPhone Import opens. From now on it opens normally.
+3. Open iPhone Import from Applications. macOS warns that it cannot verify the app. Close the warning: click **Done** (macOS 15 and later) or **Cancel** (macOS 14). Do not click **Move to Trash**.
+4. Open **System Settings**, then **Privacy & Security**. Scroll down to **Security** and click **Open Anyway** next to iPhone Import.
+5. macOS asks once more. Click **Open Anyway** (or **Open**), then enter your password or use Touch ID.
+6. iPhone Import opens. From now on it opens normally.
 
 Why step 4: the app is free and its source is public, but it is not notarized by Apple, which costs USD 99 a year. macOS asks you to confirm it once.
 
