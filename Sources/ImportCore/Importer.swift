@@ -52,16 +52,33 @@ public final class Importer: @unchecked Sendable {
     }
 
     /// Continues an interrupted import in the same ledger. Files already verified are not copied again.
-    public func resume(from ledgerURL: URL, items: [DeviceItem], deleteAfter: Bool) async -> ImportReport {
+    /// A3=B4: only the items the ledger names (by file id) are taken from `items`, and phone files are deleted only
+    /// when the original import chose to delete (a ledger without that choice never deletes). `allowDelete: false`
+    /// never deletes.
+    public func resume(from ledgerURL: URL, items: [DeviceItem], allowDelete: Bool = true) async -> ImportReport {
         ledger = Ledger(existing: ledgerURL)
-        let last = (try? Ledger.lastStep(in: Ledger.read(ledgerURL))) ?? [:]
-        return await importItems(items, deleteAfter: deleteAfter, done: last)
+        let events = (try? Ledger.read(ledgerURL)) ?? []
+        let listed = events.filter { $0.step == .listed }
+        let chosenDelete = !listed.isEmpty && listed.allSatisfy { $0.deleteAfter == true }
+        return await importItems(Self.itemsToResume(events, in: items), deleteAfter: allowDelete && chosenDelete,
+                                 done: Ledger.lastStep(in: events))
     }
 
-    private func log(_ file: RawFile, _ step: LedgerStep, bytes: Int64? = nil, reason: String? = nil, savedAs: String? = nil) {
+    /// The items of `items` that the unfinished import in `ledgerURL` was started with.
+    public static func itemsToResume(from ledgerURL: URL, in items: [DeviceItem]) -> [DeviceItem] {
+        itemsToResume((try? Ledger.read(ledgerURL)) ?? [], in: items)
+    }
+
+    private static func itemsToResume(_ events: [LedgerEvent], in items: [DeviceItem]) -> [DeviceItem] {
+        let keys = Set(events.map { $0.id ?? $0.file })   // the key `log` writes: the file id, or the name when they are equal
+        return items.filter { $0.files.contains { keys.contains($0.id) } }
+    }
+
+    private func log(_ file: RawFile, _ step: LedgerStep, bytes: Int64? = nil, reason: String? = nil, savedAs: String? = nil,
+                     deleteAfter: Bool? = nil) {
         do {
             try ledger.append(LedgerEvent(t: Date(), file: file.name, step: step, bytes: bytes, reason: reason, savedAs: savedAs,
-                                          id: file.id == file.name ? nil : file.id))
+                                          id: file.id == file.name ? nil : file.id, deleteAfter: deleteAfter))
         } catch { ledgerBroken = true }
     }
 
@@ -76,7 +93,7 @@ public final class Importer: @unchecked Sendable {
         var prog = ImportProgress(filesDone: 0, filesTotal: items.reduce(0) { $0 + $1.files.count },
                                   bytesDone: 0, bytesTotal: items.reduce(0) { $0.addingProgressBytes($1.totalBytes) }, currentFile: nil)
         onProgress?(prog)
-        for f in items.flatMap(\.files) where done[f.id] == nil { log(f, .listed) }
+        for f in items.flatMap(\.files) where done[f.id] == nil { log(f, .listed, deleteAfter: deleteAfter) }
 
         itemLoop: for item in items {
             var newlyCopied = false, allAlready = true

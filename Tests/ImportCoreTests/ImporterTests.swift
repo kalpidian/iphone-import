@@ -43,7 +43,7 @@ import Testing
     #expect(r.onDisk("IMG_1.JPG") == nil)
     #expect(r.onDisk("IMG_1.JPG.partial") == nil)
     #expect(!r.steps("IMG_1.JPG").contains(.copied))
-    let again = await r.importer.resume(from: r.ledger.url, items: r.items, deleteAfter: false)
+    let again = await r.importer.resume(from: r.ledger.url, items: r.items)
     #expect(again.failed.isEmpty)
     #expect(r.onDisk("IMG_1.JPG") == 10)
 }
@@ -89,7 +89,7 @@ import Testing
     r.phone.failOnce = ["IMG_2.JPG"]
     _ = await r.importer.run(r.items, deleteAfter: false)
     #expect(r.phone.downloads == ["IMG_1.JPG", "IMG_2.JPG"])
-    _ = await r.importer.resume(from: r.ledger.url, items: r.items, deleteAfter: false)
+    _ = await r.importer.resume(from: r.ledger.url, items: r.items)
     // A2=B3: IMG_1 is downloaded again so its bytes can be compared with the copy on the Mac.
     #expect(r.phone.downloads == ["IMG_1.JPG", "IMG_2.JPG", "IMG_1.JPG", "IMG_2.JPG"])
 }
@@ -131,7 +131,7 @@ import Testing
     let otherDest = FileManager.default.temporaryDirectory.appendingPathComponent("dest2-\(UUID().uuidString)")
     try? FileManager.default.createDirectory(at: otherDest, withIntermediateDirectories: true)
     let second = Importer(source: r.phone, destination: otherDest, ledger: r.ledger)
-    let rep = await second.resume(from: r.ledger.url, items: r.items, deleteAfter: false)
+    let rep = await second.resume(from: r.ledger.url, items: r.items)
     #expect(rep.copied == 1)
     #expect(FileManager.default.fileExists(atPath: otherDest.appendingPathComponent("IMG_1.JPG").path))
 }

@@ -37,7 +37,7 @@ guard args.count >= 2, args[1] == "list" || (args[1] == "copy" && args.count == 
                 let report: ImportReport
                 if let resume = unfinished.last {
                     print("Resuming \(resume.lastPathComponent)")
-                    report = await importer.resume(from: resume, items: pick, deleteAfter: false)
+                    report = await importer.resume(from: resume, items: pick, allowDelete: false)
                 } else {
                     report = await importer.run(pick, deleteAfter: false)
                 }

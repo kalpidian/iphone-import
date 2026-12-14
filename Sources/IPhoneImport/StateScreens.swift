@@ -30,7 +30,6 @@ struct StateScreen: View {
 
 struct ResumeBanner: View {
     @Environment(AppModel.self) private var model
-    @AppStorage("deleteAfterImport") private var deleteAfter = false
     let ledger: URL
     var body: some View {
         let count = try? Ledger.copiedCount(ledger)
@@ -47,7 +46,7 @@ struct ResumeBanner: View {
             }
             Spacer()
             Button("Dismiss") { model.dismissUnfinished() }
-            Button("Resume") { model.startImport(deleteAfter: deleteAfter, resume: ledger) }
+            Button("Resume") { model.startImport(resume: ledger) }
                 .buttonStyle(OceanProminentButtonStyle())
         }
         .padding(14)

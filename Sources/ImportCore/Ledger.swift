@@ -17,9 +17,12 @@ public struct LedgerEvent: Codable, Sendable, Equatable {
     public let bytes: Int64?
     public let reason: String?
     public let savedAs: String?
+    public let deleteAfter: Bool?   // on `listed`: the person's delete choice for this import (A3=B4)
 
-    public init(t: Date, file: String, step: LedgerStep, bytes: Int64? = nil, reason: String? = nil, savedAs: String? = nil, id: String? = nil) {
+    public init(t: Date, file: String, step: LedgerStep, bytes: Int64? = nil, reason: String? = nil, savedAs: String? = nil, id: String? = nil,
+                deleteAfter: Bool? = nil) {
         self.t = t; self.file = file; self.id = id; self.step = step; self.bytes = bytes; self.reason = reason; self.savedAs = savedAs
+        self.deleteAfter = deleteAfter
     }
 }
 

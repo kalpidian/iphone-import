@@ -49,11 +49,11 @@ import ImportCore
         library.replaceItems(pairLivePhotos(session.files))
     }
 
-    func startImport(deleteAfter: Bool, resume: URL? = nil) {
+    /// A resumed import ignores `deleteAfter`: it uses the original import's choice from the ledger (A3=B4).
+    func startImport(deleteAfter: Bool = false, resume: URL? = nil) {
         let items: [DeviceItem]
         if let resume {
-            let inLedger = Set(((try? Ledger.read(resume)) ?? []).map(\.file))
-            items = library.items.filter { $0.files.contains { inLedger.contains($0.name) } }
+            items = Importer.itemsToResume(from: resume, in: library.items)
         } else {
             items = library.selectedItems
         }
@@ -72,7 +72,7 @@ import ImportCore
         progress = ImportProgress(filesDone: 0, filesTotal: items.reduce(0) { $0 + $1.files.count },
                                   bytesDone: 0, bytesTotal: items.reduce(0) { $0.addingProgressBytes($1.totalBytes) }, currentFile: nil)
         Task {
-            let r = if let resume { await imp.resume(from: resume, items: items, deleteAfter: deleteAfter) }
+            let r = if let resume { await imp.resume(from: resume, items: items) }
                     else { await imp.run(items, deleteAfter: deleteAfter) }
             report = r; importing = false; importer = nil
             if resume != nil { unfinishedLedger = nil }
