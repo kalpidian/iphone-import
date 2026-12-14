@@ -57,9 +57,10 @@ private func importer(_ phone: DeviceSource, _ dest: URL) -> Importer {
         let r = Rig([jpg("../\(name)", size: 10)])       // device reports "../escaped-<uuid>.JPG"
         let outside = r.dest.deletingLastPathComponent().appendingPathComponent("\(name).JPG")
         defer { try? FileManager.default.removeItem(at: outside) }
-        _ = await r.importer.run(r.items, deleteAfter: false)
+        let rep = await r.importer.run(r.items, deleteAfter: false)
         let writtenOutside = FileManager.default.fileExists(atPath: outside.path)
         #expect(writtenOutside == false)
+        #expect(rep.saved.allSatisfy { !$0.contains("/") })
     }
 
     // B2. The fake phone is scripted to remove the original with its edited version (not measured on a real phone).

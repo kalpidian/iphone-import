@@ -210,14 +210,26 @@ public final class Importer: @unchecked Sendable {
 
     private enum Destination { case exists(String), free(URL) }
 
+    /// A device file name that is safe as one file name in the destination folder.
+    /// Keeps the last path component, replaces "/", ":" and NUL with "_", strips leading dots,
+    /// caps at 255 UTF-8 bytes. An empty result becomes "unnamed".
+    static func safeFileName(_ deviceName: String) -> String {
+        var name = String(deviceName.split(separator: "/", omittingEmptySubsequences: false).last ?? "")
+        name = String(name.map { $0 == "/" || $0 == ":" || $0 == "\0" ? "_" : $0 })
+        name = String(name.drop { $0 == "." })
+        while name.utf8.count > 255 { name.removeLast() }
+        return name.isEmpty ? "unnamed" : name
+    }
+
     /// Same name and size, from before this run: already on the Mac.
     /// Same name with another size, or saved earlier in this run by another file: "name (2).ext", ...
     private func destinationFor(_ file: RawFile) -> Destination {
-        let base = (file.name as NSString).deletingPathExtension
-        let ext = (file.name as NSString).pathExtension
+        let safe = Self.safeFileName(file.name)
+        let base = (safe as NSString).deletingPathExtension
+        let ext = (safe as NSString).pathExtension
         var n = 1
         while true {
-            let name = n == 1 ? file.name : "\(base) (\(n))" + (ext.isEmpty ? "" : ".\(ext)")
+            let name = n == 1 ? safe : "\(base) (\(n))" + (ext.isEmpty ? "" : ".\(ext)")
             let url = destination.appendingPathComponent(name)
             guard let attrs = try? fm.attributesOfItem(atPath: url.path) else { return .free(url) }
             if (attrs[.size] as? Int64) == file.size, !savedThisRun.contains(name) { return .exists(name) }
