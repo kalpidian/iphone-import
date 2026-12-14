@@ -23,7 +23,7 @@ Image Capture users report the same problems again and again: it freezes on larg
 
 ## Install
 
-Needs macOS 14 or later, on an Apple Silicon or Intel Mac.
+Needs macOS 14 or later, on an Apple Silicon Mac (Intel untested).
 
 1. Download **iPhone-Import-1.0.0.dmg** from the [latest release](https://github.com/kalpidian/iphone-import/releases/latest).
 2. Open the downloaded file and drag **iPhone Import** onto the **Applications** folder.
