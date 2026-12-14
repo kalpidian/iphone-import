@@ -21,6 +21,18 @@ Image Capture users report the same problems again and again: it freezes on larg
 
 ![iPhone Import in light mode, demo data](docs/screenshots/demo-light.png)
 
+## Install
+
+Needs macOS 14 or later, on an Apple Silicon or Intel Mac.
+
+1. Download **iPhone-Import-1.0.0.dmg** from the [latest release](https://github.com/kalpidian/iphone-import/releases/latest).
+2. Open the downloaded file and drag **iPhone Import** onto the **Applications** folder.
+3. Open iPhone Import from Applications. macOS says it cannot verify the app. Click **Done**.
+4. Open **System Settings**, then **Privacy & Security**. Scroll down to **Security** and click **Open Anyway** next to iPhone Import. Confirm with your password or Touch ID.
+5. iPhone Import opens. From now on it opens normally.
+
+Why step 4: the app is free and its source is public, but it is not notarized by Apple, which costs USD 99 a year. macOS asks you to confirm it once.
+
 ## How it stays reliable
 
 Apple's ImageCaptureCore framework, which Image Capture also uses, sends signals that cannot be trusted. On the test iPhone it reported "Please unlock" (error -9943) on every connect while the phone was unlocked, then delivered all 2,358 files on the "failed" connection, and sent its "list complete" signal only once, during the failure (runs 1 to 3 and R1 in [docs/evidence](docs/evidence/2026-12-spike.md)).
@@ -53,6 +65,8 @@ Needs macOS 14 or later and Xcode.
 ./scripts/bundle-app.sh
 open "build/iPhone Import.app"
 ```
+
+To make the installer (`build/iPhone-Import-<version>.dmg`), run `./scripts/make-dmg.sh`.
 
 Try it without an iPhone:
 
