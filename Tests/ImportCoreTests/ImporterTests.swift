@@ -222,3 +222,33 @@ final class ProgressLog: @unchecked Sendable {
     let rep = await r.importer.run(one, deleteAfter: true)
     #expect(rep.alsoRemoved == ["IMG_9.JPG"])
 }
+
+/// A ledger whose folder path is an existing file: every append throws.
+private func brokenLedger() -> Ledger {
+    let blocker = tempFolder("blocker").appendingPathComponent("not-a-folder")
+    try! Data().write(to: blocker)
+    return Ledger(folder: blocker)
+}
+
+@Test func ledgerWriteFailureStopsAndDeletesNothing() async {
+    let phone = FakeDeviceSource(files: [jpg("IMG_1", size: 10)])
+    let imp = Importer(source: phone, destination: tempFolder("dest"), ledger: brokenLedger())
+    let rep = await imp.run(pairLivePhotos(phone.files), deleteAfter: true)
+    #expect(phone.deleteCalls == 0)
+    #expect(rep.deleted == 0)
+    #expect(rep.failed["IMG_1.JPG"] == "could not write the import record")
+}
+
+@Test func ledgerFailureMidImportDeletesNothing() async {
+    // The ledger folder is replaced by a plain file while IMG_2 downloads, so later appends throw.
+    let r = Rig([jpg("IMG_1", size: 10), jpg("IMG_2", size: 10, created: day0.addingTimeInterval(-60))])
+    let folder = r.ledger.url.deletingLastPathComponent()
+    r.phone.onDownload = { f in
+        guard f.name == "IMG_2.JPG" else { return }
+        try? FileManager.default.removeItem(at: folder)
+        try? Data().write(to: folder)
+    }
+    let rep = await r.importer.run(r.items, deleteAfter: true)
+    #expect(r.phone.deleteCalls == 0)
+    #expect(rep.failed["IMG_2.JPG"] == "could not write the import record")
+}

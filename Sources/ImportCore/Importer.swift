@@ -34,6 +34,8 @@ public final class Importer: @unchecked Sendable {
     private let lock = NSLock()
     private var cancelled = false
     private var savedThisRun: Set<String> = []
+    private var ledgerBroken = false
+    static let ledgerFailure = "could not write the import record"
 
     public var onProgress: (@Sendable (ImportProgress) -> Void)?
 
@@ -57,13 +59,16 @@ public final class Importer: @unchecked Sendable {
     }
 
     private func log(_ file: RawFile, _ step: LedgerStep, bytes: Int64? = nil, reason: String? = nil, savedAs: String? = nil) {
-        try? ledger.append(LedgerEvent(t: Date(), file: file.name, step: step, bytes: bytes, reason: reason, savedAs: savedAs,
-                                       id: file.id == file.name ? nil : file.id))
+        do {
+            try ledger.append(LedgerEvent(t: Date(), file: file.name, step: step, bytes: bytes, reason: reason, savedAs: savedAs,
+                                          id: file.id == file.name ? nil : file.id))
+        } catch { ledgerBroken = true }
     }
 
     private func importItems(_ items: [DeviceItem], deleteAfter: Bool, done: [String: LedgerStep]) async -> ImportReport {
         resetCancel()
         savedThisRun = []
+        ledgerBroken = false
         var report = ImportReport()
         var verified: [RawFile] = []
         var stopped = false
@@ -96,6 +101,11 @@ public final class Importer: @unchecked Sendable {
                     verified.append(file); report.saved.append(name); newlyCopied = true; allAlready = false
                 case .failed(let reason):
                     report.failed[file.name] = reason
+                    stopped = true
+                    break itemLoop
+                }
+                if ledgerBroken {
+                    report.failed[file.name] = Self.ledgerFailure
                     stopped = true
                     break itemLoop
                 }
