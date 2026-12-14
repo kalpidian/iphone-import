@@ -151,13 +151,12 @@ public final class Importer: @unchecked Sendable {
         report.alsoRemoved = beforeAll.filter { !afterIDs.contains($0.id) && !requested.contains($0.id) }.map(\.name).sorted()
         var goneIDs = Set<String>()
         for f in toDelete {
-            if let reason = failures[f.name] {
-                report.notDeleted[f.name] = reason; log(f, .delete_failed, reason: reason)
-            } else if afterIDs.contains(f.id) {
-                let reason = "still on iPhone after delete"
-                report.notDeleted[f.name] = reason; log(f, .delete_failed, reason: reason)
-            } else {
+            // The re-list is the proof: a file absent from it is gone, whatever the delete call said.
+            if !afterIDs.contains(f.id) {
                 goneIDs.insert(f.id); log(f, .gone_from_phone)
+            } else {
+                let reason = failures[f.name] ?? "still on iPhone after delete"
+                report.notDeleted[f.name] = reason; log(f, .delete_failed, reason: reason)
             }
         }
         report.deleted = items.filter { item in

@@ -252,3 +252,13 @@ private func brokenLedger() -> Ledger {
     #expect(r.phone.deleteCalls == 0)
     #expect(rep.failed["IMG_2.JPG"] == "could not write the import record")
 }
+
+@Test func fileGoneAfterDeleteCountsAsDeletedWhateverDeleteReported() async {
+    let r = Rig([heic("IMG_1", size: 10, sidecars: [mov("IMG_1", seconds: 2, size: 20)])])
+    r.phone.deleteAlsoRemoves = ["IMG_1.HEIC": ["IMG_1.MOV"]]
+    r.phone.deleteFailures = ["IMG_1.MOV": "file is no longer on the iPhone"]
+    let rep = await r.importer.run(r.items, deleteAfter: true)
+    #expect(rep.notDeleted.isEmpty)
+    #expect(rep.deleted == 1)
+    #expect(r.steps("IMG_1.MOV").last == .gone_from_phone)
+}
