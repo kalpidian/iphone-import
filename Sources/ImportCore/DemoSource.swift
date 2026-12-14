@@ -34,6 +34,7 @@ public final class DemoSource: DeviceSource, @unchecked Sendable {
     }
 
     public func openSession() async {}
+    public func deviceIdentity() async -> String? { "demo" }
     public func list() async -> [RawFile]? { files }
 
     public func download(_ file: RawFile, to url: URL, progress: @escaping @Sendable (Int64) -> Void) async throws {

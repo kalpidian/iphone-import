@@ -29,6 +29,11 @@ public final class ImageCaptureSource: NSObject, DeviceSource, ICDeviceBrowserDe
         await MainActor.run { camera?.requestOpenSession() }
     }
 
+    /// ImageCaptureCore's persistent id of the connected camera. nil when no phone is connected or it gives none.
+    public func deviceIdentity() async -> String? {
+        await MainActor.run { camera?.persistentIDString }
+    }
+
     public func list() async -> [RawFile]? {
         await MainActor.run {
             guard camera != nil else { return nil }
@@ -63,7 +68,7 @@ public final class ImageCaptureSource: NSObject, DeviceSource, ICDeviceBrowserDe
                     once.fail(SourceError("the iPhone refused to send \(file.name)")); return
                 }
                 let size = file.size
-                watch.keep(p.observe(\.fractionCompleted) { pr, _ in progress(Int64(pr.fractionCompleted * Double(size))) })
+                watch.keep(p.observe(\.fractionCompleted) { pr, _ in progress(Int64.progressBytes(fraction: pr.fractionCompleted, of: size)) })
             }
         }
     }
