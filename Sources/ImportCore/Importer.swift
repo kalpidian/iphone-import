@@ -238,11 +238,15 @@ public final class Importer: @unchecked Sendable {
         defer { try? fa.close(); try? fb.close() }
         do {
             while true {
-                // read(upToCount:) returns nil at end of file.
-                let da = try fa.read(upToCount: 1 << 20) ?? Data()
-                let db = try fb.read(upToCount: 1 << 20) ?? Data()
-                if da != db { return false }
-                if da.isEmpty { return true }
+                // autoreleasepool frees each chunk; without it memory grows to the file size.
+                let result: Bool? = try autoreleasepool {
+                    // read(upToCount:) returns nil at end of file.
+                    let da = try fa.read(upToCount: 1 << 20) ?? Data()
+                    let db = try fb.read(upToCount: 1 << 20) ?? Data()
+                    if da != db { return false }
+                    return da.isEmpty ? true : nil
+                }
+                if let result { return result }
             }
         } catch { return false }
     }
