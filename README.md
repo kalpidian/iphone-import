@@ -34,6 +34,12 @@ Needs macOS 14 or later, on an Apple Silicon Mac (Intel untested).
 
 Why step 4: the app is free and its source is public, but it is not notarized by Apple, which costs USD 99 a year. macOS asks you to confirm it once.
 
+## Support
+
+iPhone Import is free. If it saved you time, you can buy me a coffee.
+
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/kalpidian)
+
 ## How it stays reliable
 
 Apple's ImageCaptureCore framework, which Image Capture also uses, sends signals that cannot be trusted. On the test iPhone it reported "Please unlock" (error -9943) on every connect while the phone was unlocked, then delivered all 2,358 files on the "failed" connection, and sent its "list complete" signal only once, during the failure.
